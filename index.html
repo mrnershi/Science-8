@@ -1,0 +1,91 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{margin:0}</style>
+<title>Our Solar System — Practice Games</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap">
+<style>
+:root {
+  --bg: #EEF2EC; --surface: #FBFCF8; --ink: #1D2B28; --muted: #56696A; --line: #C9D4CD;
+  --tile-1: #A9C9C6; --tile-1-ink: #17302C;
+  --tile-2: #5E8C88; --tile-2-ink: #FBFCF8;
+  --tile-3: #2F564C; --tile-3-ink: #F6D98A;
+  --tile-4: #7FAAA8; --tile-4-ink: #14231F;
+  --gold: #F0C768;
+  --font-display: "Bricolage Grotesque", "Trebuchet MS", "Segoe UI", sans-serif;
+  --font-body: "Atkinson Hyperlegible", Verdana, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #131E1C; --surface: #1C2B28; --ink: #EAF0E8; --muted: #A3B6B2; --line: #334743;
+    --tile-1: #3E6661; --tile-1-ink: #F2F6EF;
+    --tile-2: #55837E; --tile-2-ink: #FBFCF8;
+    --tile-3: #7FAAA8; --tile-3-ink: #142320;
+    --tile-4: #46756F; --tile-4-ink: #F2F6EF;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 18px; line-height: 1.4; }
+.app { max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px;
+  padding-block: 20px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.crumb { font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; font-size: 14px; }
+h1 { font-family: var(--font-display); font-weight: 800; font-size: clamp(36px, 7vw, 64px);
+  line-height: 1; margin: 0; letter-spacing: -0.02em; }
+.sub { color: var(--muted); margin: 0; font-size: clamp(17px, 2.2vw, 21px); max-width: 34em; }
+.games { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 6px; }
+@media (max-width: 640px) { .games { grid-template-columns: minmax(0, 1fr); } }
+.game { border-radius: 20px; padding: 20px 18px; text-decoration: none; display: flex; flex-direction: column;
+  gap: 8px; min-height: 196px; transition: transform 0.12s ease; }
+.game:hover, .game:focus-visible { transform: translateY(-3px); }
+.game:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+.g1 { background: var(--tile-1); color: var(--tile-1-ink); }
+.g2 { background: var(--tile-2); color: var(--tile-2-ink); }
+.g3 { background: var(--tile-3); color: var(--tile-3-ink); }
+.g4 { background: var(--tile-4); color: var(--tile-4-ink); }
+.lt { font-family: var(--font-display); font-weight: 800; font-size: 17px; letter-spacing: 0.06em;
+  text-transform: uppercase; opacity: 0.8; }
+.game b { font-family: var(--font-display); font-weight: 800; font-size: clamp(25px, 3.6vw, 33px);
+  line-height: 1.05; letter-spacing: -0.01em; }
+.game small { font-size: 15.5px; line-height: 1.35; opacity: 0.92; margin-top: auto; }
+.note { color: var(--muted); font-size: 15.5px; border-top: 1px solid var(--line); padding-top: 16px; margin: 10px 0 0; }
+</style>
+
+<div class="app">
+  <div class="crumb">Science 8 &middot; Unit 3</div>
+  <h1>Our Solar System</h1>
+  <p class="sub">Four practice games, one for each learning target. Each has three levels &mdash;
+    name it, work it out, fix the reasoning. Play them as many times as you like.</p>
+
+  <div class="games">
+    <a class="game g1" href="lt3-1.html">
+      <span class="lt">LT 3.1</span>
+      <b>What It&rsquo;s Made Of</b>
+      <small>I can read a spectrum to name the elements in a faraway object, and use density as
+        evidence for what a planet is made of.</small>
+    </a>
+    <a class="game g2" href="lt3-2.html">
+      <span class="lt">LT 3.2</span>
+      <b>Sorting the Solar System</b>
+      <small>I can use size, density, shape, moons and orbit to classify a body as a terrestrial
+        planet, a Jovian planet, a dwarf planet or a moon.</small>
+    </a>
+    <a class="game g3" href="lt3-3.html">
+      <span class="lt">LT 3.3</span>
+      <b>What Gravity Holds</b>
+      <small>I can explain how gravity and sideways motion together keep things in orbit, and how a
+        planet&rsquo;s mass sets how much it can hold on to.</small>
+    </a>
+    <a class="game g4" href="lt3-4.html">
+      <span class="lt">LT 3.4</span>
+      <b>Shrinking the Solar System</b>
+      <small>I can work out a scale factor, use it to find a real or a model size, and say why
+        distances are so much harder to show to scale than sizes.</small>
+    </a>
+  </div>
+
+  <p class="note">Your stars are saved in this browser only. They will not follow you to a different
+    device, and clearing your browser data clears them.</p>
+</div>
