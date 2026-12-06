@@ -3,94 +3,75 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>body{margin:0}</style>
 <title>Our Solar System — Practice Games</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&display=swap">
 <style>
-/* Palette taken from the Unit 3 reader cover (p.243): engraved planets on black.
-   Fixed dark theme on purpose so this page reads as the cover, not as a web page
-   that happens to be dark. The games keep their own light/dark switching. */
+/* Built for a Google Sites embed, measured at 493x367.
+   Transparent background: the cover's black read as a slab on the white page.
+   Two columns from 440px so the real frame width gets a 2x2 grid, not a tall
+   single column that overflows. Below that the blurbs drop so four cards still
+   fit without a scrollbar. Links open in a new tab, or a game would load
+   inside the embed box. */
 :root {
-  --space: #0A0A0D; --ink: #E7E1D5; --muted: #948E82; --line: #2A2A2F;
-  --teal:  #4F9FA4; --teal-ink:  #11292B;   /* the ringed ice giant, top left */
-  --gold:  #E0AE3E; --gold-ink:  #1C1710;   /* Saturn, top right */
+  --ink: #221C14; --muted: #6B6050;
+  --teal:  #4F9FA4; --teal-ink:  #11292B;   /* the ringed ice giant */
+  --gold:  #E0AE3E; --gold-ink:  #1C1710;   /* Saturn */
   --rust:  #B23E20; --rust-ink:  #FFF7EF;   /* Jupiter's bands */
   --sand:  #D3C3A6; --sand-ink:  #241C12;   /* Jupiter's cream, the moons */
-  --focus: #E0AE3E;
   --font-display: "Bricolage Grotesque", "Trebuchet MS", "Segoe UI", sans-serif;
   --font-body: "Atkinson Hyperlegible", Verdana, "Segoe UI", sans-serif;
 }
 * { box-sizing: border-box; }
-body {
-  background-color: var(--space);
-  /* a faint scatter of stars, like the plate */
-  background-image:
-    radial-gradient(1.4px 1.4px at 12% 18%, rgba(255,252,245,0.55) 50%, transparent 51%),
-    radial-gradient(1.2px 1.2px at 78% 9%,  rgba(224,174,62,0.50) 50%, transparent 51%),
-    radial-gradient(1.1px 1.1px at 34% 62%, rgba(255,252,245,0.35) 50%, transparent 51%),
-    radial-gradient(1.5px 1.5px at 88% 48%, rgba(255,252,245,0.45) 50%, transparent 51%),
-    radial-gradient(1.2px 1.2px at 62% 86%, rgba(79,159,164,0.55) 50%, transparent 51%),
-    radial-gradient(1.1px 1.1px at 20% 92%, rgba(255,252,245,0.30) 50%, transparent 51%),
-    radial-gradient(1.3px 1.3px at 50% 33%, rgba(255,252,245,0.28) 50%, transparent 51%);
-  background-attachment: fixed;
-  color: var(--ink); font-family: var(--font-body); font-size: 18px; line-height: 1.4;
-  min-height: 100vh;
-}
-.app { max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px;
-  padding-block: 16px 24px;
-  padding-left: max(16px, env(safe-area-inset-left, 0px));
-  padding-right: max(16px, env(safe-area-inset-right, 0px)); }
-.crumb { font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; font-size: 14px; }
-h1 { font-family: var(--font-display); font-weight: 800; font-size: clamp(38px, 7.4vw, 68px);
-  line-height: 1; margin: 0; letter-spacing: -0.02em; color: var(--ink); }
-.sub { color: var(--muted); margin: 0; font-size: clamp(17px, 2.2vw, 21px); max-width: 34em; }
-.games { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 6px; }
-@media (max-width: 640px) { .games { grid-template-columns: minmax(0, 1fr); } }
-.game { border-radius: 20px; padding: 20px 18px; text-decoration: none; display: flex; flex-direction: column;
-  gap: 8px; min-height: 196px; transition: transform 0.12s ease, box-shadow 0.12s ease; }
-.game:hover, .game:focus-visible { transform: translateY(-3px); box-shadow: 0 8px 26px rgba(0,0,0,0.55); }
-.game:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+html, body { margin: 0; background: transparent; }
+body { color: var(--ink); font-family: var(--font-body); line-height: 1.32; }
+.games { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px; padding: 6px; max-width: 980px; margin: 0 auto; }
+.game { border-radius: 16px; padding: 13px 14px; text-decoration: none;
+  display: flex; flex-direction: column; gap: 3px;
+  transition: transform 0.12s ease, box-shadow 0.12s ease; }
+.game:hover, .game:focus-visible { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(34,28,20,0.25); }
+.game:focus-visible { outline: 3px solid var(--rust); outline-offset: 2px; }
 .g1 { background: var(--teal); color: var(--teal-ink); }
 .g2 { background: var(--gold); color: var(--gold-ink); }
 .g3 { background: var(--rust); color: var(--rust-ink); }
 .g4 { background: var(--sand); color: var(--sand-ink); }
-.lt { font-family: var(--font-display); font-weight: 800; font-size: 17px; letter-spacing: 0.06em;
-  text-transform: uppercase; opacity: 0.9; }
-.game b { font-family: var(--font-display); font-weight: 800; font-size: clamp(25px, 3.6vw, 33px);
-  line-height: 1.05; letter-spacing: -0.01em; }
-.game small { font-size: 15.5px; line-height: 1.35; opacity: 1; margin-top: auto; }
-.note { color: var(--muted); font-size: 15.5px; border-top: 1px solid var(--line); padding-top: 16px; margin: 10px 0 0; }
+.lt { font-family: var(--font-display); font-weight: 800; font-size: 12.5px;
+  letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.88; }
+.game b { font-family: var(--font-display); font-weight: 800; font-size: 19px;
+  line-height: 1.08; letter-spacing: -0.01em; }
+.game small { font-size: 13.5px; margin-top: 1px; }
+.game .go { font-size: 11.5px; opacity: 0.82; margin-top: 3px; }
+/* narrow frames: one column, and drop the blurbs so all four still fit */
+@media (max-width: 439px) {
+  .games { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 5px; }
+  .game { padding: 10px 13px; border-radius: 14px; }
+  .game b { font-size: 17px; }
+  .game small, .game .go { display: none; }
+}
 </style>
 
-<div class="app">
-  <p class="sub">Four practice games, one for each learning target. Each has three levels &mdash;
-    name it, work it out, fix the reasoning. Play them as many times as you like.</p>
-
-  <div class="games">
-    <a class="game g1" href="lt3-1.html" target="_blank" rel="noopener">
-      <span class="lt">LT 3.1</span>
-      <b>What It&rsquo;s Made Of</b>
-      <small>I can read a spectrum to name the elements in a faraway object, and use density as
-        evidence for what a planet is made of.</small>
-    </a>
-    <a class="game g2" href="lt3-2.html" target="_blank" rel="noopener">
-      <span class="lt">LT 3.2</span>
-      <b>Sorting the Solar System</b>
-      <small>I can use size, density, shape, moons and orbit to classify a body as a terrestrial
-        planet, a Jovian planet, a dwarf planet or a moon.</small>
-    </a>
-    <a class="game g3" href="lt3-3.html" target="_blank" rel="noopener">
-      <span class="lt">LT 3.3</span>
-      <b>What Gravity Holds</b>
-      <small>I can explain how gravity and sideways motion together keep things in orbit, and how a
-        planet&rsquo;s mass sets how much it can hold on to.</small>
-    </a>
-    <a class="game g4" href="lt3-4.html" target="_blank" rel="noopener">
-      <span class="lt">LT 3.4</span>
-      <b>Shrinking the Solar System</b>
-      <small>I can work out a scale factor, use it to find a real or a model size, and say why
-        distances are so much harder to show to scale than sizes.</small>
-    </a>
-  </div>
-
-  <p class="note">Your stars are saved in this browser only. They will not follow you to a different
-    device, and clearing your browser data clears them.</p>
+<div class="games">
+  <a class="game g1" href="lt3-1.html" target="_blank" rel="noopener">
+    <span class="lt">LT 3.1</span>
+    <b>What It&rsquo;s Made Of</b>
+    <small>Read starlight to name the elements.</small>
+    <span class="go">Opens in a new tab &nearr;</span>
+  </a>
+  <a class="game g2" href="lt3-2.html" target="_blank" rel="noopener">
+    <span class="lt">LT 3.2</span>
+    <b>Sorting the Solar System</b>
+    <small>Sort planets, dwarfs and moons from data.</small>
+    <span class="go">Opens in a new tab &nearr;</span>
+  </a>
+  <a class="game g3" href="lt3-3.html" target="_blank" rel="noopener">
+    <span class="lt">LT 3.3</span>
+    <b>What Gravity Holds</b>
+    <small>Why things orbit, fall in, or fly away.</small>
+    <span class="go">Opens in a new tab &nearr;</span>
+  </a>
+  <a class="game g4" href="lt3-4.html" target="_blank" rel="noopener">
+    <span class="lt">LT 3.4</span>
+    <b>Shrinking the Solar System</b>
+    <small>Scale factors, and why distances break them.</small>
+    <span class="go">Opens in a new tab &nearr;</span>
+  </a>
 </div>
