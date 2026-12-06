@@ -1,0 +1,736 @@
+<!doctype html>
+<!--
+LT PRACTICE GAME (Science 8, Sam). This is the LT 3.2 Classification game, built from LT-game-starter.html.
+The engine below is unchanged from the starter, so the notes still apply to the next game you make.
+
+TO MAKE A NEW GAME, change only these parts and leave the rest (the engine) alone:
+  1. <title> and the "crumb" button text in the header.
+  2. The CONTENT block (search "================= content"): EQ, LT, HOME, PARTS, LEVELS.
+     LT   = { num, title, game: 'Practice game', can: 'I can ...' }   shown on the menu page
+     HOME = list of [sceneName, cfg] that the menu picture cycles through (one per big idea in the LT)
+     EQ   = text for the equation chip on How and Why levels, or '' for none
+  3. The SCENES (search "canvas scenes" and "extra scenes"): draw new pictures for the new unit.
+     Each scene is function (cx, t, cfg) on a 600 x 220 canvas, t in seconds. Use COL[...] theme colors
+     and the helpers text(), dot(), curve(), seg(), arrowH(), arrowV(), arrowDown(), tint(), star().
+     The wave scenes here are examples; delete the ones the new unit does not use.
+  4. The Sources list in the menu page (search 'class="src"').
+  5. The storage key string (search localStorage) so stars do not mix between games.
+  6. Unit accent colors in :root if the unit has its own color.
+
+ITEM TYPES the engine already handles (each item also takes scene, cfg, after, afterCfg, say):
+  mc     { q, opts: [...], right: 0 }  first option is correct unless right is set; keep: true stops shuffling (A/B/C picks)
+  label  { scene, part, q, say }       tap a marker on the picture; marker spots come from PARTS {name: {x, y, say}}
+  num    { q, ans, unit, hint, say }   typed number, commas allowed, worked answer after two misses
+  order  { q, seq: [...], first }      tap chips in the right order
+  match  { ta, tf, sa, sf, q, say }    two sliders to match a dashed target (wave-specific, adapt or drop)
+  shift, tune                          one-slider challenges (wave-specific, adapt or drop)
+  fix    { lines: [...], flaw: i, opts: [...], say }  tap the wrong sentence, then pick the fix (first option is the fix)
+"after" swaps in a second picture once the item is solved, so the animation shows why.
+Scoring is built in: 2 points first try, 1 after one miss, 0 after that; 1 to 3 stars per level.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+<title>LT 3.2 — Sorting the Solar System</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap">
+<style>
+/* Layout: one centered column. Home = three level cards under a live wave.
+   Play = moving picture on top, one short prompt, one way to answer, feedback, Next. */
+:root {
+  --bg: #EEF2EC; --surface: #FBFCF8; --ink: #1D2B28; --muted: #56696A; --line: #C9D4CD; --sage: #6B918F;
+  --tile-1: #A9C9C6; --tile-1-ink: #17302C;
+  --tile-2: #5E8C88; --tile-2-ink: #FBFCF8;
+  --tile-3: #2F564C; --tile-3-ink: #F6D98A;
+  --gold: #F0C768; --gold-ink: #3B2A05; --rust: #A34A1E;
+  --good: #DCEBD8; --good-ink: #1F4A33; --bad: #F3DDD2; --bad-ink: #7A2F10;
+  --wave-a: #2F564C; --wave-b: #B85B27;
+  --font-display: "Bricolage Grotesque", "Trebuchet MS", "Segoe UI", sans-serif;
+  --font-body: "Atkinson Hyperlegible", Verdana, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #131E1C; --surface: #1C2B28; --ink: #EAF0E8; --muted: #A3B6B2; --line: #334743; --sage: #8FB5B3;
+    --tile-1: #3E6661; --tile-1-ink: #F2F6EF; --tile-2: #55837E; --tile-2-ink: #FBFCF8; --tile-3: #7FAAA8; --tile-3-ink: #142320;
+    --gold: #F0C768; --gold-ink: #3B2A05; --rust: #E08A55;
+    --good: #21392D; --good-ink: #BFE3C7; --bad: #40261B; --bad-ink: #F2B899;
+    --wave-a: #A9C9C6; --wave-b: #E08A55; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #131E1C; --surface: #1C2B28; --ink: #EAF0E8; --muted: #A3B6B2; --line: #334743; --sage: #8FB5B3;
+  --tile-1: #3E6661; --tile-1-ink: #F2F6EF; --tile-2: #55837E; --tile-2-ink: #FBFCF8; --tile-3: #7FAAA8; --tile-3-ink: #142320;
+  --gold: #F0C768; --gold-ink: #3B2A05; --rust: #E08A55;
+  --good: #21392D; --good-ink: #BFE3C7; --bad: #40261B; --bad-ink: #F2B899;
+  --wave-a: #A9C9C6; --wave-b: #E08A55; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 18px; line-height: 1.4; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.app { max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; padding-block: 16px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+.bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.crumb { border: 0; background: none; padding: 4px 0; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; font-size: 14px; }
+.crumb:hover { color: var(--ink); }
+.eqchip { border: 2px dashed var(--line); border-radius: 10px; padding: 2px 12px; font-weight: 700; margin-left: auto; }
+.hud { font-family: var(--font-display); font-weight: 800; font-variant-numeric: tabular-nums; background: var(--gold); color: var(--gold-ink); border-radius: 999px; padding: 2px 14px; }
+
+canvas { display: block; width: 100%; aspect-ratio: 600 / 220; background: var(--surface); border: 2px solid var(--line); border-radius: 18px; }
+
+/* home */
+h1 { font-family: var(--font-display); font-weight: 800; font-size: clamp(36px, 7vw, 64px); line-height: 1; margin: 0; letter-spacing: -0.02em; }
+.lt { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ltnum { font-family: var(--font-display); font-weight: 800; font-size: clamp(22px, 3.4vw, 32px); background: var(--tile-3); color: var(--tile-3-ink); border-radius: 12px; padding: 4px 16px; line-height: 1.2; }
+.ltgame { font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; font-size: 14px; }
+.ican { margin: 0; font-size: clamp(20px, 3vw, 28px); font-weight: 700; line-height: 1.25; max-width: 28em; text-wrap: balance; }
+.sub { color: var(--muted); margin: 0; font-size: clamp(17px, 2.2vw, 21px); }
+.levels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.level { border: 0; border-radius: 20px; padding: 18px 16px; text-align: left; display: flex; flex-direction: column; gap: 4px; min-height: 170px; transition: transform 0.12s ease; }
+.level:hover { transform: translateY(-3px); }
+.level b { font-family: var(--font-display); font-weight: 800; font-size: clamp(30px, 5vw, 46px); line-height: 1; text-transform: uppercase; }
+.level span { font-size: 18px; font-weight: 700; }
+.level small { font-size: 15px; opacity: 0.85; }
+.level .stars { margin-top: auto; font-size: 24px; letter-spacing: 3px; }
+.l0 { background: var(--tile-1); color: var(--tile-1-ink); }
+.l1 { background: var(--tile-2); color: var(--tile-2-ink); }
+.l2 { background: var(--tile-3); color: var(--tile-3-ink); }
+@media (max-width: 620px) { .levels { grid-template-columns: minmax(0, 1fr); } .level { min-height: 0; } }
+
+.src { color: var(--muted); font-size: 15px; }
+.src summary { cursor: pointer; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; font-size: 13px; }
+.src ul { margin: 6px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.src p { margin: 8px 0 0; }
+.src a { color: var(--ink); overflow-wrap: anywhere; }
+
+/* play */
+.dots { display: flex; gap: 6px; flex-wrap: wrap; }
+.dots i { width: 22px; height: 8px; border-radius: 4px; background: var(--line); }
+.dots i.done { background: var(--sage); } .dots i.now { background: var(--gold); }
+.stage { position: relative; }
+.badge { position: absolute; transform: translate(-50%, -50%); width: 38px; height: 38px; border-radius: 50%; border: 3px solid var(--ink); background: var(--gold); color: var(--gold-ink); font-family: var(--font-display); font-weight: 800; font-size: 19px; padding: 0; }
+.badge:hover { transform: translate(-50%, -50%) scale(1.12); }
+.badge.no { background: var(--bad); color: var(--bad-ink); border-color: var(--bad-ink); opacity: 0.7; }
+.badge.yes { background: var(--good-ink); color: var(--good); border-color: var(--good-ink); }
+@media (max-width: 480px) { .badge { width: 30px; height: 30px; font-size: 15px; border-width: 2px; } }
+.prompt { font-family: var(--font-display); font-weight: 700; font-size: clamp(24px, 3.6vw, 36px); line-height: 1.12; margin: 0; text-wrap: balance; }
+.opts { display: grid; gap: 10px; }
+.opts.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.opts.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.opts.three .opt { text-align: center; font-family: var(--font-display); font-size: 26px; }
+.chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.chip { border: 2px solid var(--line); background: var(--surface); border-radius: 999px; padding: 10px 18px; font-weight: 700; font-size: clamp(17px, 2.2vw, 21px); }
+.chip:hover:not(:disabled) { border-color: var(--sage); }
+.chip.yes { background: var(--good); color: var(--good-ink); border-color: var(--good-ink); }
+.sliders.one { grid-template-columns: minmax(0, 1fr); }
+.opt { border: 2px solid var(--line); background: var(--surface); border-radius: 14px; padding: 14px 16px; text-align: left; font-size: clamp(18px, 2.3vw, 22px); font-weight: 700; }
+.opt:hover:not(:disabled) { border-color: var(--sage); }
+.opt.no { background: var(--bad); color: var(--bad-ink); border-color: var(--bad); text-decoration: line-through; }
+.opt.yes { background: var(--good); color: var(--good-ink); border-color: var(--good-ink); }
+.opt.flaw { background: var(--bad); color: var(--bad-ink); border-color: var(--bad-ink); }
+.opt:disabled { cursor: default; }
+.say { font-weight: 400; }
+.numrow { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.numrow input { font: inherit; font-size: 26px; font-weight: 700; width: 9em; max-width: 100%; padding: 8px 12px; border: 2px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); }
+.unit { font-size: 22px; font-weight: 700; color: var(--muted); }
+.btn { border: 0; background: var(--tile-3); color: var(--tile-3-ink); border-radius: 12px; padding: 12px 24px; font-weight: 700; font-size: 20px; }
+.btn.ghost { background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 2px var(--line); }
+.sliders { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; }
+.sliders label { display: flex; flex-direction: column; gap: 4px; font-weight: 700; }
+.sliders input { width: 100%; accent-color: var(--wave-b); height: 28px; }
+.readout { color: var(--muted); font-variant-numeric: tabular-nums; }
+.readout b { color: var(--ink); }
+@media (max-width: 520px) { .sliders { grid-template-columns: minmax(0, 1fr); } }
+#controls { display: flex; flex-direction: column; gap: 12px; }
+.fb { border-radius: 14px; padding: 12px 16px; font-size: clamp(17px, 2.1vw, 20px); }
+.fb.good { background: var(--good); color: var(--good-ink); }
+.fb.hint { background: var(--bad); color: var(--bad-ink); }
+.fb b { font-family: var(--font-display); }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+
+/* end */
+.end { text-align: center; display: flex; flex-direction: column; gap: 14px; align-items: center; padding-block: 24px; }
+.bigstars { font-size: clamp(54px, 12vw, 96px); letter-spacing: 8px; color: var(--gold); line-height: 1; -webkit-text-stroke: 2px var(--gold-ink); }
+.end h2 { font-family: var(--font-display); font-weight: 800; font-size: clamp(30px, 6vw, 52px); margin: 0; line-height: 1; }
+@media (prefers-reduced-motion: reduce) { .level, .badge { transition: none; } }
+</style>
+
+</head>
+<body>
+<div class="app">
+  <header class="bar">
+    <button class="crumb" id="btnHome" type="button">Our Solar System · LT 3.2</button>
+    <span class="eqchip" id="eqChip" hidden>v = fλ</span>
+    <span class="hud" id="hud" hidden></span>
+  </header>
+
+  <section id="vHome" style="display:flex;flex-direction:column;gap:16px">
+    <div class="lt"><span class="ltnum" id="ltNum"></span><span class="ltgame" id="ltGame"></span></div>
+    <h1 id="ltTitle"></h1>
+    <p class="ican" id="ltCan"></p>
+    <canvas id="cvHome" role="img" aria-label="Moving pictures of the ideas in this learning target"></canvas>
+    <p class="sub">Three levels. Start anywhere. Play as many times as you want.</p>
+    <div class="levels" id="levels"></div>
+    <details class="src">
+      <summary>Sources</summary>
+      <p>The science in this game was checked against these sources.</p>
+      <ul>
+        <li>International Astronomical Union (2006). <i>Resolution B5: Definition of a Planet in the Solar System</i>. <a href="https://www.iau.org/static/resolutions/Resolution_GA26-5-6.pdf" target="_blank" rel="noopener">iau.org/static/resolutions</a></li>
+        <li>Fraknoi, A., Morrison, D., &amp; Wolff, S. C. (2022). <i>Astronomy 2e</i>. OpenStax. Sections 7.1 Overview of Our Planetary System; 7.2 Composition and Structure of Planets; 12.4 Pluto and Charon. <a href="https://openstax.org/books/astronomy-2e/pages/7-1-overview-of-our-planetary-system" target="_blank" rel="noopener">openstax.org/books/astronomy-2e</a></li>
+        <li>NASA Science. <i>Dwarf Planets</i> and <i>Moons</i> overviews. <a href="https://science.nasa.gov/dwarf-planets/" target="_blank" rel="noopener">science.nasa.gov/dwarf-planets</a></li>
+      </ul>
+      <p>The objects in this game are invented, with made-up names and data, so that the practice is in reading the data rather than remembering a particular planet.</p>
+    </details>
+  </section>
+
+  <section id="vPlay" hidden style="display:flex;flex-direction:column;gap:14px">
+    <div class="dots" id="dots"></div>
+    <div class="stage" id="stage"><canvas id="cv" role="img" aria-label="Animated picture for this question"></canvas></div>
+    <p class="prompt" id="prompt"></p>
+    <div id="controls"></div>
+    <div class="fb" id="fb" hidden></div>
+    <div class="row"><button class="btn" id="btnNext" type="button" hidden>Next</button></div>
+  </section>
+
+  <section id="vEnd" hidden>
+    <div class="end">
+      <div class="bigstars" id="endStars"></div>
+      <h2 id="endHead"></h2>
+      <p class="sub" id="endSub"></p>
+      <div class="row" style="justify-content:center">
+        <button class="btn" id="btnAgain" type="button">Play again</button>
+        <button class="btn ghost" id="btnLevels" type="button">All levels</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var TAU = Math.PI * 2;
+
+  /* ================= content ================= */
+  var EQ = 'density = m ÷ V';
+  var LT = { num: 'LT 3.2', title: 'Sorting the Solar System', game: 'Practice game',
+    can: 'I can use size, density, shape, moons and orbit to classify a body as a terrestrial planet, a Jovian planet, a dwarf planet or a moon.' };
+
+  var HOME = [
+    ['system', {}],
+    ['orbitzoom', { clear: false }],
+    ['moons', { n: 7 }],
+    ['orbitzoom', { clear: true }]
+  ];
+
+  var PARTS = {
+    'star':         { x: 300, y: 110, say: 'The star sits at the middle. A planet or a dwarf planet goes around this.' },
+    'planet':       { x: 186, y: 92,  say: 'The planet is round, it goes around the star, and its orbit is swept clean. All three rules, so it counts as a planet.' },
+    'dwarf planet': { x: 520, y: 140, say: 'The dwarf planet is round and goes around the star, but its orbit is still full of other objects. It fails rule three.' },
+    'moon':         { x: 221, y: 62,  say: 'The moon goes around a planet, not around the star. That is what makes it a moon, whatever its size.' }
+  };
+  function label(part) { return { type: 'label', scene: 'system', part: part, q: 'Tap the ' + part + '.', say: PARTS[part].say }; }
+
+  /* object data cards. dia in km, den in g/cm³ */
+  var JOV   = { name: 'Object Mura',   dia: '118,000 km', den: '1.2 g/cm³', shape: 'spherical', moons: '70',  goes: 'the star', clear: 'yes', r: 74, col: 'gas' };
+  var TERR  = { name: 'Object Vey',   dia: '4,900 km',   den: '5.1 g/cm³', shape: 'spherical', moons: '0',   goes: 'the star', clear: 'yes', r: 26, col: 'rock' };
+  var DWARF = { name: 'Object Nim',   dia: '2,400 km',   den: '2.0 g/cm³', shape: 'spherical', moons: '1',   goes: 'the star', clear: 'no',  r: 18, col: 'ice' };
+  var BIGM  = { name: 'Object Sala',  dia: '5,200 km',   den: '1.9 g/cm³', shape: 'spherical', moons: '0',   goes: 'a planet', clear: '—',   r: 28, col: 'ice' };
+  var LUMP  = { name: 'Object Tace',  dia: '320 km',     den: '2.4 g/cm³', shape: 'irregular', moons: '0',   goes: 'the star', clear: 'no',  r: 14, col: 'rock', lump: true };
+
+  function rules(name, o, verdict) { return { name: name, o: o, verdict: verdict }; }
+
+  var LEVELS = [
+    { key: 'what', name: 'What', tag: 'Name it', note: '10 quick ones', items: [
+      { type: 'mc', scene: 'card', cfg: JOV,
+        q: 'Enormous, a density below water, and dozens of moons. This is a…',
+        opts: ['Jovian planet', 'terrestrial planet', 'dwarf planet'],
+        say: 'A Jovian planet. Huge, low density, and a crowd of moons.' },
+      { type: 'mc', scene: 'card', cfg: TERR,
+        q: 'Small, density above 5 g/cm³, rocky, no moons. This is a…',
+        opts: ['terrestrial planet', 'Jovian planet', 'dwarf planet'],
+        say: 'A terrestrial planet. Small and dense means rock and metal.' },
+      { type: 'mc', scene: 'card', cfg: DWARF,
+        q: 'Round, goes around the star, but its orbit is still full of other objects. This is a…',
+        opts: ['dwarf planet', 'Jovian planet', 'moon'],
+        say: 'A dwarf planet. It passes the first two rules and fails the third.' },
+      { type: 'mc', scene: 'system',
+        q: 'An object that goes around a planet instead of around the star is a…',
+        opts: ['moon', 'dwarf planet', 'terrestrial planet'],
+        say: 'A moon. What it orbits is what makes it one.' },
+      label('planet'), label('dwarf planet'), label('moon'),
+      { type: 'mc', scene: 'rules', cfg: rules('any planet', [1, 1, 1], 'planet'),
+        q: 'Which of these is one of the three planet rules?',
+        opts: ['It has cleared other objects out of its orbit', 'It has at least one moon', 'It is more than 5,000 km across'],
+        say: 'Clearing the orbit is rule three. Moons and size are not rules at all.' },
+      { type: 'mc', scene: 'orbitzoom', cfg: { clear: false },
+        q: 'This round object shares its orbit with a lot of other rubble. Which rule does it fail?',
+        opts: ['rule three, it has not cleared its orbit', 'rule one, it does not go around the star', 'rule two, it is not round'],
+        say: 'Rule three. It is round and it orbits the star, so only the clearing rule is left.' },
+      { type: 'mc', scene: 'compare', cfg: { a: { name: 'Object P', dia: '3,100 km', note: 'orbit cleared', r: 30, col: 'rock' }, b: { name: 'Object Q', dia: '3,900 km', note: 'orbit not cleared', r: 38, col: 'ice' } },
+        q: 'Both of these are round and both go around the star. One is a planet, one is a dwarf planet. What tells them apart?',
+        opts: ['whether the orbit has been cleared', 'which one is bigger', 'which one is denser'],
+        say: 'Only rule three. Size and density do not decide the category.' }
+    ] },
+
+    { key: 'how', name: 'How', tag: 'Work it out', note: '9 challenges', items: [
+      { type: 'mc', scene: 'card', cfg: JOV, after: 'rules', afterCfg: rules(JOV.name, [1, 1, 1], 'a planet — and a Jovian one, from its size and density'),
+        q: 'Use the data. Classify this object.',
+        opts: ['Jovian planet', 'terrestrial planet', 'dwarf planet', 'moon'],
+        say: '118,000 km across with a density of 1.2 g/cm³: huge and made of light gases. It passes all three rules, so it is a Jovian planet.' },
+      { type: 'mc', scene: 'card', cfg: TERR, after: 'rules', afterCfg: rules(TERR.name, [1, 1, 1], 'a planet — and a terrestrial one, from its size and density'),
+        q: 'Use the data. Classify this object.',
+        opts: ['terrestrial planet', 'Jovian planet', 'dwarf planet', 'moon'],
+        say: '4,900 km across at 5.1 g/cm³: small and dense, so rock and metal. All three rules pass, so it is a terrestrial planet.' },
+      { type: 'mc', scene: 'card', cfg: DWARF, after: 'rules', afterCfg: rules(DWARF.name, [1, 1, 0], 'a dwarf planet — rule three fails'),
+        q: 'Use the data. Classify this object.',
+        opts: ['dwarf planet', 'terrestrial planet', 'moon', 'Jovian planet'],
+        say: 'It orbits the star and it is round, so rules one and two pass. Its orbit is not cleared, so rule three fails: dwarf planet.' },
+      { type: 'mc', scene: 'card', cfg: BIGM, after: 'rules', afterCfg: rules(BIGM.name, [0, 1, 0], 'a moon — it goes around a planet, so rule one fails'),
+        q: 'Use the data. Classify this object.',
+        opts: ['moon', 'terrestrial planet', 'dwarf planet', 'Jovian planet'],
+        say: 'Look at what it goes around. A planet, not the star, so rule one fails and it is a moon — even though it is bigger than Object Vey.' },
+      { type: 'mc', scene: 'card', cfg: LUMP, after: 'rules', afterCfg: rules(LUMP.name, [1, 0, 0], 'not a planet and not a dwarf planet — rule two fails'),
+        q: 'Use the data. Classify this object.',
+        opts: ['a small body, not a planet or a dwarf planet', 'dwarf planet', 'terrestrial planet', 'moon'],
+        say: 'It is not round, so rule two fails. Dwarf planets have to be round, so it is not one of those either.' },
+      { type: 'order', scene: 'rules', cfg: rules('an unknown object', [null, null, null], ''),
+        q: 'Put the three planet rules in the order you check them.',
+        seq: ['Does it go around the star?', 'Has its own gravity pulled it round?', 'Has it cleared its orbit?'],
+        first: 'Start with what it goes around.',
+        say: 'Orbits the star, round, orbit cleared. All three means planet. Rule three alone fails means dwarf planet.' },
+      { type: 'num', scene: 'sample', cfg: { m: '7,200 g', v: '1,500 cm³' },
+        q: 'A sample from an object has a mass of 7,200 g and a volume of 1,500 cm³. What is its density?',
+        ans: 4.8, unit: 'g/cm³', hint: 'Density = mass ÷ volume.',
+        say: '7,200 ÷ 1,500 = <b>4.8 g/cm³</b>, well above water.' },
+      { type: 'mc', scene: 'compare', cfg: { a: { name: 'density 4.8', dia: 'rock and metal', note: 'terrestrial range', r: 28, col: 'rock' }, b: { name: 'density 1.2', dia: 'light gases', note: 'Jovian range', r: 70, col: 'gas' } },
+        q: 'A density of 4.8 g/cm³ puts an object in which group?',
+        opts: ['the terrestrial group, mostly rock and metal', 'the Jovian group, mostly light gases', 'neither, density says nothing about composition'],
+        say: 'The terrestrial group. Densities near 5 g/cm³ mean rock and metal packed in tight.' },
+      { type: 'mc', scene: 'compare', cfg: { a: { name: 'Object P', dia: '3,100 km', note: 'orbit cleared', r: 30, col: 'rock' }, b: { name: 'Object Q', dia: '3,900 km', note: 'orbit not cleared', r: 38, col: 'ice' } },
+        q: 'Both are round and both go around the star. Which one is the planet?',
+        opts: ['Object P, because it has cleared its orbit', 'Object Q, because it is bigger', 'Object Q, because it is less dense'],
+        say: 'Object P. The bigger one here is the dwarf planet, which is exactly why size cannot decide it.' }
+    ] },
+
+    { key: 'why', name: 'Why', tag: 'Fix the reasoning', note: '6 explanations to repair', items: [
+      { type: 'fix', scene: 'compare', cfg: { a: { name: 'Object P', dia: '3,100 km', note: 'orbit cleared', r: 30, col: 'rock' }, b: { name: 'Object Q', dia: '3,900 km', note: 'orbit not cleared', r: 38, col: 'ice' } },
+        lines: ['Object Q is bigger across than Object P.', 'Both are round and both go around the star.', 'So Object Q must be the planet and Object P the dwarf planet.'],
+        flaw: 2,
+        opts: ['So you check rule three: Object P cleared its orbit, so Object P is the planet.',
+               'So neither one is a planet, because they are both under 5,000 km.',
+               'So they are both planets, because they are both round.'],
+        say: 'Size is a pattern worth noticing, but it is not one of the three rules.' },
+      { type: 'fix', scene: 'rules', cfg: rules('Pluto', [1, 1, 0], ''),
+        lines: ['Pluto goes around the Sun, so it passes rule one.', 'Pluto is round, so it passes rule two.', 'Pluto was moved out of the planet list because it turned out to be too small to count.'],
+        flaw: 2,
+        opts: ['Pluto was moved because it has not cleared its orbit; it shares that region with many other objects.',
+               'Pluto was moved because it has a moon of its own.',
+               'Pluto was moved because its orbit is tilted.'],
+        say: 'There is no size rule. Pluto fails rule three, and that is the whole reason.' },
+      { type: 'fix', scene: 'card', cfg: BIGM,
+        lines: ['Object Sala is 5,200 km across, bigger than some planets.', 'Object Sala is round, so it passes rule two.', 'Anything that big and that round has to be at least a dwarf planet.'],
+        flaw: 2,
+        opts: ['It goes around a planet, not the star, so rule one fails and it is a moon however big it is.',
+               'It is a dwarf planet, because dwarf planets are the round ones.',
+               'It is a terrestrial planet, because it is rocky and round.'],
+        say: 'Rule one asks what it orbits. A moon can be bigger than a planet and still be a moon.' },
+      { type: 'fix', scene: 'card', cfg: JOV,
+        lines: ['Object Mura is 118,000 km across.', 'Its density is 1.2 g/cm³, barely above water.', 'Something that enormous has to be made of heavy material.'],
+        flaw: 2,
+        opts: ['A density that low means light gases, however big the object is.',
+               'A density that low means the measurement must be wrong.',
+               'Density only matters for small objects, so it can be ignored here.'],
+        say: 'Size tells you volume. Density tells you what fills it, and those are different questions.' },
+      { type: 'fix', scene: 'rules', cfg: rules('a dwarf planet', [1, 1, 0], ''),
+        lines: ['A dwarf planet goes around the star, so rule one passes.',
+                'Its gravity has pulled it round, so rule two passes.',
+                'It fails rule three because it is too small to be round.'],
+        flaw: 2,
+        opts: ['It fails rule three because it has not cleared its orbit. Being round is rule two, which it already passed.',
+               'It fails rule three because it has no moons.',
+               'It fails rule three because it goes around a planet.'],
+        say: 'Keep the rules straight: round is rule two, cleared orbit is rule three.' },
+      { type: 'fix', scene: 'moons', cfg: { n: 7 },
+        lines: ['This object has a large family of moons.', 'Jovian planets usually hold a lot of moons.', 'So counting moons is the rule that makes something a Jovian planet.'],
+        flaw: 2,
+        opts: ['Moons are a useful clue, not a rule. Size and density are what put a planet in the Jovian group.',
+               'Moons are rule four, which only Jovian planets pass.',
+               'Moons do not matter at all when you sort objects.'],
+        say: 'The three rules decide planet or not. Size and density decide terrestrial or Jovian. Moons are a pattern that goes with the Jovian group.' }
+    ] }
+  ];
+  /* ================= canvas scenes (600 x 220) ================= */
+  var COL = {}, sceneStart = 0, still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function readColors() {
+    var cs = getComputedStyle(document.documentElement);
+    ['ink', 'muted', 'line', 'sage', 'wave-a', 'wave-b', 'gold', 'rust'].forEach(function (k) { COL[k] = cs.getPropertyValue('--' + k).trim(); });
+  }
+  function fit(cv) {
+    var w = cv.clientWidth, h = cv.clientHeight, d = window.devicePixelRatio || 1;
+    if (!w || !h) return null;
+    var W = Math.round(w * d), H = Math.round(h * d);
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    var cx = cv.getContext('2d');
+    cx.setTransform(cv.width / 600, 0, 0, cv.height / 220, 0, 0);
+    cx.clearRect(0, 0, 600, 220); cx.lineCap = 'round'; cx.lineJoin = 'round'; cx.globalAlpha = 1; cx.setLineDash([]);
+    return cx;
+  }
+  function text(cx, s, x, y, col, align, size, bold) {
+    cx.fillStyle = col; cx.textAlign = align || 'left';
+    cx.font = (bold ? '700 ' : '400 ') + (size || 15) + 'px "Atkinson Hyperlegible", Verdana, sans-serif';
+    cx.fillText(String(s), x, y);
+  }
+  function dot(cx, x, y, r, col) { cx.beginPath(); cx.arc(x, y, r, 0, TAU); cx.fillStyle = col; cx.fill(); }
+  function curve(cx, fn, x0, x1, col, lw, dash) {
+    cx.beginPath(); for (var x = x0; x <= x1; x += 2) { if (x === x0) cx.moveTo(x, fn(x)); else cx.lineTo(x, fn(x)); }
+    cx.strokeStyle = col; cx.lineWidth = lw; cx.setLineDash(dash || []); cx.stroke(); cx.setLineDash([]);
+  }
+  function seg(cx, x0, y0, x1, y1, col, lw, dash, head) {
+    cx.strokeStyle = col; cx.lineWidth = lw; cx.setLineDash(dash || []); cx.beginPath(); cx.moveTo(x0, y0); cx.lineTo(x1, y1); cx.stroke(); cx.setLineDash([]);
+    if (head) { var a = Math.atan2(y1 - y0, x1 - x0), mx = x0 + (x1 - x0) * 0.58, my = y0 + (y1 - y0) * 0.58;
+      cx.beginPath(); cx.moveTo(mx - 12 * Math.cos(a - 0.5), my - 12 * Math.sin(a - 0.5)); cx.lineTo(mx, my); cx.lineTo(mx - 12 * Math.cos(a + 0.5), my - 12 * Math.sin(a + 0.5)); cx.stroke(); }
+  }
+  function arrowH(cx, x0, x1, y, col) {
+    cx.strokeStyle = col; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(x0, y); cx.lineTo(x1, y);
+    cx.moveTo(x0 + 9, y - 6); cx.lineTo(x0, y); cx.lineTo(x0 + 9, y + 6);
+    cx.moveTo(x1 - 9, y - 6); cx.lineTo(x1, y); cx.lineTo(x1 - 9, y + 6); cx.stroke();
+  }
+  function arrowDown(cx, x, y0, y1, col) {
+    seg(cx, x, y0, x, y1 - 8, col, 3);
+    cx.beginPath(); cx.moveTo(x - 7, y1 - 10); cx.lineTo(x + 7, y1 - 10); cx.lineTo(x, y1); cx.closePath(); cx.fillStyle = col; cx.fill();
+  }
+  function arrowV(cx, x, y0, y1, col) {
+    cx.strokeStyle = col; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(x, y0); cx.lineTo(x, y1);
+    cx.moveTo(x - 6, y0 + 9); cx.lineTo(x, y0); cx.lineTo(x + 6, y0 + 9);
+    cx.moveTo(x - 6, y1 - 9); cx.lineTo(x, y1); cx.lineTo(x + 6, y1 - 9); cx.stroke();
+  }
+  function star(cx, x, y, r, col, alpha) {
+    cx.globalAlpha = alpha || 1; cx.beginPath();
+    for (var i = 0; i < 10; i++) { var a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.45 : r; cx.lineTo(x + q * Math.cos(a), y + q * Math.sin(a)); }
+    cx.closePath(); cx.fillStyle = col; cx.fill(); cx.globalAlpha = 1;
+  }
+  var match = { a: 2, f: 1 }, shiftS = 0, tuneI = 0, FREQS = [50, 100, 150, 300];
+
+  /* ---------- body helpers ---------- */
+  function bodyCol(kind) { return kind === 'rock' ? COL.rust : kind === 'gas' ? COL.sage : COL['wave-a']; }
+  function ball(cx, x, y, r, kind, t, lump) {
+    var col = bodyCol(kind);
+    if (lump) {
+      cx.beginPath();
+      for (var i = 0; i < 9; i++) { var a = i / 9 * TAU, q = r * (0.7 + 0.36 * Math.abs(Math.sin(i * 2.3))); cx.lineTo(x + q * Math.cos(a), y + q * Math.sin(a)); }
+      cx.closePath(); cx.fillStyle = col; cx.fill();
+      cx.strokeStyle = COL.ink; cx.lineWidth = 2; cx.stroke(); return;
+    }
+    dot(cx, x, y, r, col);
+    cx.save(); cx.beginPath(); cx.arc(x, y, r, 0, TAU); cx.clip();
+    cx.globalAlpha = 0.2; cx.fillStyle = COL.ink;
+    for (var k = 0; k < 3; k++) { var yy = y - r + (((still ? 7 : (t || 0) * 9) + k * r * 0.66) % (2 * r)); cx.fillRect(x - r, yy, r * 2, Math.max(2, r * 0.14)); }
+    cx.globalAlpha = 1; cx.restore();
+    cx.strokeStyle = COL.ink; cx.lineWidth = Math.max(1.5, r * 0.07); cx.beginPath(); cx.arc(x, y, r, 0, TAU); cx.stroke();
+  }
+  function orbit(cx, ox, oy, a, b, col, dash) {
+    cx.strokeStyle = col; cx.lineWidth = 2; cx.setLineDash(dash || []);
+    cx.beginPath(); cx.ellipse(ox, oy, a, b, 0, 0, TAU); cx.stroke(); cx.setLineDash([]);
+  }
+  function box(cx, x, y, w, h, col, lw) {
+    cx.strokeStyle = col; cx.lineWidth = lw || 2;
+    cx.beginPath(); if (cx.roundRect) cx.roundRect(x, y, w, h, 14); else cx.rect(x, y, w, h); cx.stroke();
+  }
+
+  var SCENES = {};
+  SCENES.system = function (cx, t) {
+    var sx = 300, sy = 110;
+    orbit(cx, sx, sy, 120, 50, COL.line, [6, 6]);
+    orbit(cx, sx, sy, 240, 92, COL.line, null);
+    for (var i = 0; i < 90; i++) {
+      var a = i / 90 * TAU + (still ? 0 : t * 0.08), j = ((i * 53) % 17) / 17 - 0.5;
+      dot(cx, sx + (240 + j * 15) * Math.cos(a), sy + (92 + j * 15) * Math.sin(a), 1.5 + ((i * 7) % 3) * 0.8, COL.muted);
+    }
+    star(cx, sx, sy, 24 + (still ? 0 : Math.sin(t * 2)), COL.gold);
+    orbit(cx, 186, 92, 46, 46, COL.muted, [4, 5]);
+    ball(cx, 186, 92, 16, 'rock', t);
+    ball(cx, 221, 62, 6, 'ice', t);
+    ball(cx, 520, 140, 13, 'ice', t);
+    text(cx, 'this orbit is swept clean', 300, 44, COL.muted, 'center', 12);
+    text(cx, 'this orbit is still crowded', 300, 214, COL.muted, 'center', 12);
+  };
+  SCENES.card = function (cx, t, c) {
+    c = c || {};
+    ball(cx, 78, 110, c.r || 28, c.col || 'rock', t, c.lump);
+    box(cx, 150, 14, 432, 192, COL.line, 2);
+    text(cx, c.name || 'Object', 166, 40, COL.ink, 'left', 18, true);
+    seg(cx, 164, 50, 568, 50, COL.line, 1.5);
+    [['diameter', c.dia], ['density', c.den], ['shape', c.shape], ['moons', c.moons], ['goes around', c.goes], ['orbit cleared?', c.clear]]
+      .forEach(function (r, i) {
+        var y = 72 + i * 24;
+        text(cx, r[0], 166, y, COL.muted, 'left', 14);
+        text(cx, r[1] == null ? '—' : r[1], 568, y, COL.ink, 'right', 15, true);
+      });
+  };
+  SCENES.rules = function (cx, t, c) {
+    c = c || {}; var o = c.o || [null, null, null];
+    text(cx, 'The three planet rules — ' + (c.name || 'an unknown object'), 300, 28, COL.ink, 'center', 16, true);
+    ['1. It goes around the star.', '2. Its own gravity has pulled it round.', '3. It has cleared its orbit.'].forEach(function (s, i) {
+      var y = 62 + i * 42, v = o[i];
+      cx.strokeStyle = v == null ? COL.line : v ? COL.sage : COL.rust;
+      cx.lineWidth = 2.5; cx.strokeRect(62, y - 18, 28, 28);
+      if (v != null) text(cx, v ? '✓' : '✗', 76, y + 3, v ? COL.sage : COL.rust, 'center', 20, true);
+      text(cx, s, 104, y + 2, COL.ink, 'left', 16, v != null);
+    });
+    if (c.verdict) { seg(cx, 62, 190, 538, 190, COL.line, 1.5); text(cx, 'So: ' + c.verdict, 300, 211, COL['wave-b'], 'center', 15, true); }
+  };
+  SCENES.compare = function (cx, t, c) {
+    c = c || {};
+    [[c.a, 170], [c.b, 430]].forEach(function (p) {
+      var o = p[0] || {}, px = p[1];
+      ball(cx, px, 92, o.r || 30, o.col || 'rock', t, o.lump);
+      text(cx, o.name || '', px, 174, COL.ink, 'center', 16, true);
+      text(cx, o.dia || '', px, 192, COL.muted, 'center', 14);
+      text(cx, o.note || '', px, 211, COL['wave-b'], 'center', 14, true);
+    });
+  };
+  SCENES.orbitzoom = function (cx, t, c) {
+    c = c || {};
+    var f = function (x) { return 150 - 46 * Math.sin(Math.PI * (x - 20) / 560); };
+    curve(cx, f, 20, 580, COL.line, 2, [7, 6]);
+    if (!c.clear) for (var i = 0; i < 46; i++) {
+      var u = ((i / 46) + (still ? 0 : t * 0.04)) % 1, x = 20 + u * 560;
+      dot(cx, x, f(x) + ((i * 37) % 13) - 6, 1.8 + (i % 3) * 0.8, COL.muted);
+    }
+    var u2 = still ? 0.35 : ((t * 0.09) % 1), bx = 20 + u2 * 560;
+    ball(cx, bx, f(bx), 15, 'ice', t);
+    text(cx, 'one lane of the system, seen flat', 300, 30, COL.muted, 'center', 13);
+    text(cx, c.clear ? 'orbit swept clean — rule three passes' : 'orbit still full of other objects — rule three fails',
+      300, 198, c.clear ? COL.sage : COL.rust, 'center', 16, true);
+  };
+  SCENES.moons = function (cx, t, c) {
+    c = c || {}; var n = c.n || 7, px = 300, py = 104;
+    for (var i = 0; i < n; i++) {
+      var rr = 72 + i * 11, sp = 0.5 / Math.sqrt(rr / 72), a = (still ? i * 0.9 : t * sp + i * 1.7);
+      orbit(cx, px, py, rr, rr * 0.34, COL.line, [3, 5]);
+      dot(cx, px + rr * Math.cos(a), py + rr * 0.34 * Math.sin(a), 5, COL['wave-a']);
+    }
+    ball(cx, px, py, 46, 'gas', t);
+    text(cx, n + ' moons held by one planet', 300, 208, COL.muted, 'center', 15, true);
+  };
+  SCENES.sample = function (cx, t, c) {
+    c = c || {}; var w = 118, h = 80, x = 300 - w / 2, y = 66, d = 26;
+    text(cx, 'a sample taken from the object', 300, 28, COL.ink, 'center', 16, true);
+    cx.fillStyle = COL.sage; cx.globalAlpha = 0.45;
+    cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x + d, y - d); cx.lineTo(x + w + d, y - d); cx.lineTo(x + w, y); cx.closePath(); cx.fill();
+    cx.beginPath(); cx.moveTo(x + w, y); cx.lineTo(x + w + d, y - d); cx.lineTo(x + w + d, y + h - d); cx.lineTo(x + w, y + h); cx.closePath(); cx.fill();
+    cx.globalAlpha = 0.75; cx.fillRect(x, y, w, h); cx.globalAlpha = 1;
+    cx.strokeStyle = COL.ink; cx.lineWidth = 2.5; cx.strokeRect(x, y, w, h);
+    seg(cx, x, y, x + d, y - d, COL.ink, 2.5); seg(cx, x + d, y - d, x + w + d, y - d, COL.ink, 2.5);
+    seg(cx, x + w + d, y - d, x + w + d, y + h - d, COL.ink, 2.5); seg(cx, x + w, y, x + w + d, y - d, COL.ink, 2.5);
+    seg(cx, x + w, y + h, x + w + d, y + h - d, COL.ink, 2.5);
+    text(cx, 'mass ' + (c.m || '?'), 300, 176, COL['wave-b'], 'center', 18, true);
+    text(cx, 'volume ' + (c.v || '?'), 300, 202, COL['wave-b'], 'center', 18, true);
+  };
+  var curScene = null, curCfg = null;
+  function setScene(name, cfg) { curScene = name; curCfg = cfg || {}; sceneStart = performance.now(); readColors(); if (still) requestAnimationFrame(frame); }
+  function frame(ms) {
+    var home = !$('vHome').hidden && $('vHome').style.display !== 'none';
+    if (home) { var hx = fit($('cvHome')); if (hx) { var hs = HOME[still ? 0 : Math.floor(ms / 5000) % HOME.length]; SCENES[hs[0]](hx, still ? 1.9 : (ms % 5000) / 1000, hs[1] || {}); } }
+    else if (curScene) { var cx = fit($('cv')); if (cx) SCENES[curScene](cx, still ? 1.9 : (ms - sceneStart) / 1000, curCfg); }
+    if (!still) requestAnimationFrame(frame);
+  }
+
+  /* ================= game ================= */
+  var best = {};
+  try { best = JSON.parse(localStorage.getItem('lt32-classification-lab') || '{}') || {}; } catch (e) { best = {}; }
+  var L = null, idx = 0, pts = 0, misses = 0, solved = false;
+
+  function show(v) {
+    $('vHome').style.display = v === 'home' ? 'flex' : 'none';
+    $('vPlay').hidden = v !== 'play'; $('vPlay').style.display = v === 'play' ? 'flex' : 'none';
+    $('vEnd').hidden = v !== 'end';
+    $('hud').hidden = v !== 'play'; $('eqChip').hidden = !(v === 'play' && L && L.key !== 'what' && EQ); $('eqChip').textContent = EQ;
+    window.scrollTo(0, 0);
+  }
+  function stars(n) { return '★★★'.slice(0, n) + '☆☆☆'.slice(0, 3 - n); }
+  function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), x = a[i]; a[i] = a[j]; a[j] = x; } return a; }
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+
+  function home() {
+    L = null; curScene = null; readColors();
+    var box = $('levels'); box.textContent = '';
+    LEVELS.forEach(function (lv, i) {
+      var b = el('button', 'level l' + i); b.type = 'button';
+      b.appendChild(el('b', '', lv.name)); b.appendChild(el('span', '', lv.tag)); b.appendChild(el('small', '', lv.note));
+      var s = el('div', 'stars', stars(best[lv.key] || 0)); s.setAttribute('aria-label', (best[lv.key] || 0) + ' of 3 stars'); b.appendChild(s);
+      b.onclick = function () { startLevel(i); };
+      box.appendChild(b);
+    });
+    show('home'); if (still) requestAnimationFrame(frame);
+  }
+  function startLevel(i) { L = LEVELS[i]; idx = 0; pts = 0; show('play'); item(); }
+  function hud() { $('hud').textContent = pts + ' / ' + (L.items.length * 2); }
+
+  function fb(kind, html) { var f = $('fb'); f.hidden = false; f.className = 'fb ' + kind; f.innerHTML = html; }
+  function win(it) {
+    solved = true; var got = Math.max(0, 2 - misses); pts += got; hud();
+    fb('good', '<b>' + (got === 2 ? 'Yes! +2' : got === 1 ? 'Got it. +1' : 'Now you have it.') + '</b> ' + it.say);
+    if (it.after) setScene(it.after, it.afterCfg || it.cfg);
+    var n = $('btnNext'); n.hidden = false; n.textContent = idx === L.items.length - 1 ? 'Finish' : 'Next'; try { n.focus({ preventScroll: true }); } catch (e) {}
+  }
+  function optionButtons(list, right, onRight, cls, keep) {
+    var wrap = el('div', 'opts' + (cls ? ' ' + cls : ''));
+    (keep ? function (a) { return a; } : shuffle)(list.map(function (txt, i) { return { txt: txt, ok: i === right }; })).forEach(function (o) {
+      var b = el('button', 'opt', o.txt); b.type = 'button';
+      b.onclick = function () {
+        if (o.ok) { b.classList.add('yes'); Array.prototype.forEach.call(wrap.children, function (c) { c.disabled = true; }); onRight(); }
+        else { b.classList.add('no'); b.disabled = true; misses++; fb('hint', 'Not that one. Look again and try another.'); }
+      };
+      wrap.appendChild(b);
+    });
+    return wrap;
+  }
+
+  function item() {
+    var it = L.items[idx], c = $('controls'); misses = 0; solved = false;
+    c.textContent = ''; $('fb').hidden = true; $('btnNext').hidden = true; hud();
+    Array.prototype.slice.call($('stage').querySelectorAll('.badge')).forEach(function (b) { b.remove(); });
+    var d = $('dots'); d.textContent = '';
+    L.items.forEach(function (_, i) { d.appendChild(el('i', i < idx ? 'done' : i === idx ? 'now' : '')); });
+    $('prompt').textContent = it.q || '';
+
+    if (it.type === 'mc') {
+      setScene(it.scene, it.cfg);
+      c.appendChild(optionButtons(it.opts, it.right || 0, function () { win(it); }, it.keep ? 'three' : it.opts.length === 2 ? 'two' : '', it.keep));
+    }
+    else if (it.type === 'label') {
+      setScene(it.scene || 'label', it.cfg);
+      var letters = shuffle(['A', 'B', 'C', 'D']);
+      Object.keys(PARTS).forEach(function (k, i) {
+        var b = el('button', 'badge', letters[i]); b.type = 'button';
+        b.style.left = (PARTS[k].x / 6) + '%'; b.style.top = (PARTS[k].y / 2.2) + '%';
+        b.setAttribute('aria-label', 'Marker ' + letters[i]);
+        b.onclick = function () {
+          if (solved) return;
+          if (k === it.part) { b.classList.add('yes'); win(it); }
+          else { b.classList.add('no'); b.disabled = true; misses++; fb('hint', 'Not that one. Try another marker.'); }
+        };
+        $('stage').appendChild(b);
+      });
+    }
+    else if (it.type === 'num') {
+      setScene(it.scene, it.cfg);
+      var row = el('div', 'numrow'), inp = el('input'), go = el('button', 'btn', 'Check');
+      inp.type = 'text'; inp.inputMode = 'decimal'; inp.id = 'numIn'; inp.autocomplete = 'off'; inp.setAttribute('aria-label', 'Your answer in ' + it.unit);
+      go.type = 'button';
+      var check = function () {
+        if (solved) return;
+        var v = parseFloat(inp.value.replace(/[,\s]/g, ''));
+        if (isNaN(v)) { fb('hint', 'Type a number first.'); return; }
+        if (Math.abs(v - it.ans) <= Math.abs(it.ans) * 0.02) { inp.disabled = go.disabled = true; win(it); }
+        else {
+          misses++;
+          if (misses >= 2) { inp.disabled = go.disabled = true; solved = true; hud();
+            fb('hint', '<b>Here is how it works.</b> ' + it.say);
+            var n = $('btnNext'); n.hidden = false; n.textContent = idx === L.items.length - 1 ? 'Finish' : 'Next'; }
+          else fb('hint', '<b>Not yet.</b> ' + it.hint);
+        }
+      };
+      go.onclick = check; inp.onkeydown = function (e) { if (e.key === 'Enter') check(); };
+      row.appendChild(inp); row.appendChild(el('span', 'unit', it.unit)); row.appendChild(go); c.appendChild(row);
+    }
+    else if (it.type === 'match') {
+      match.a = it.sa; match.f = it.sf; setScene('match', it);
+      var box = el('div', 'sliders'), read = el('div', 'readout');
+      var mk = function (name, key, min, max) {
+        var lab = el('label', '', name), r = el('input');
+        r.type = 'range'; r.min = min; r.max = max; r.step = 1; r.value = match[key]; r.id = 'sl_' + key;
+        r.oninput = function () { if (!solved) { match[key] = +r.value; upd(); } else r.value = match[key]; };
+        lab.appendChild(r); box.appendChild(lab);
+      };
+      var upd = function () { read.innerHTML = 'speed <b>12 m/s</b>, frequency <b>' + match.f + ' Hz</b>, wavelength <b>' + (12 / match.f) + ' m</b>'; };
+      mk('Amplitude', 'a', 1, 5); mk('Frequency', 'f', 1, 4); upd();
+      var chk = el('button', 'btn', 'Check'); chk.type = 'button';
+      chk.onclick = function () {
+        if (solved) return;
+        if (match.a === it.ta && match.f === it.tf) { chk.disabled = true; win(it); }
+        else { misses++; fb('hint', match.f !== it.tf ? '<b>Not yet.</b> Count the waves. Do you have as many as the dashed one?' : '<b>Close.</b> Compare how tall the two waves are.'); }
+      };
+      c.appendChild(box); c.appendChild(read); c.appendChild(el('div', '', '')).appendChild(chk);
+      c.style.display = 'flex'; c.style.flexDirection = 'column'; c.style.gap = '12px';
+    }
+    else if (it.type === 'order') {
+      setScene(it.scene, it.cfg);
+      var nextI = 0, ow = el('div', 'chips');
+      shuffle(it.seq.map(function (s, i) { return { s: s, i: i }; })).forEach(function (o) {
+        var b = el('button', 'chip', o.s); b.type = 'button';
+        b.onclick = function () {
+          if (solved) return;
+          if (o.i === nextI) {
+            nextI++; b.disabled = true; b.classList.add('yes'); b.textContent = nextI + '. ' + o.s; b.style.order = nextI - 100; $('fb').hidden = true;
+            if (nextI === it.seq.length) win(it);
+          } else { misses++; fb('hint', nextI ? 'Not yet. Which one comes right after ' + it.seq[nextI - 1] + '?' : 'Not that one. ' + it.first); }
+        };
+        ow.appendChild(b);
+      });
+      c.appendChild(ow);
+    }
+    else if (it.type === 'shift' || it.type === 'tune') {
+      var isShift = it.type === 'shift';
+      if (isShift) shiftS = it.start; else tuneI = it.start;
+      setScene(it.type, it.cfg);
+      var sb = el('div', 'sliders one'), sl = el('label', '', isShift ? 'Slide wave 2' : 'Frequency'), sr = el('input'), rd = el('div', 'readout');
+      sr.type = 'range'; sr.min = 0; sr.max = isShift ? 4 : 3; sr.step = 1; sr.value = isShift ? shiftS : tuneI; sr.id = 'sl_x';
+      var names = ['0', '¼', '½', '¾', '1'];
+      var su = function () {
+        rd.innerHTML = isShift ? 'wave 2 is shifted by <b>' + names[shiftS] + ' wavelength</b>'
+          : 'speed <b>300,000,000 m/s</b>, frequency <b>' + FREQS[tuneI] + ',000,000 Hz</b>, wavelength <b>' + (300 / FREQS[tuneI]) + ' m</b>';
+      };
+      sr.oninput = function () { if (solved) { sr.value = isShift ? shiftS : tuneI; return; } if (isShift) shiftS = +sr.value; else tuneI = +sr.value; su(); };
+      su(); sl.appendChild(sr); sb.appendChild(sl);
+      var sc = el('button', 'btn', 'Check'); sc.type = 'button';
+      sc.onclick = function () {
+        if (solved) return;
+        var ok = isShift ? (it.goal === 'max' ? shiftS % 4 === 0 : shiftS === 2) : tuneI === it.target;
+        if (ok) { sc.disabled = true; win(it); } else { misses++; fb('hint', '<b>Not yet.</b> ' + it.hint); }
+      };
+      c.appendChild(sb); c.appendChild(rd); c.appendChild(el('div', '', '')).appendChild(sc);
+    }
+    else if (it.type === 'fix') {
+      setScene(it.scene, it.cfg);
+      $('prompt').textContent = 'One sentence has the mistake. Tap it.';
+      var wrap = el('div', 'opts');
+      it.lines.forEach(function (ln, i) {
+        var b = el('button', 'opt say', ln); b.type = 'button';
+        b.onclick = function () {
+          if (i === it.flaw) {
+            b.classList.add('flaw'); Array.prototype.slice.call(wrap.children).forEach(function (x) { x.disabled = true; if (x !== b) x.remove(); });
+            $('prompt').textContent = 'Now pick the fix.'; $('fb').hidden = true;
+            c.appendChild(optionButtons(it.opts, 0, function () { win(it); }));
+          } else { b.disabled = true; b.classList.add('yes'); misses++; fb('hint', 'That sentence is fine. Find the one that is wrong.'); }
+        };
+        wrap.appendChild(b);
+      });
+      c.appendChild(wrap);
+      c.style.display = 'flex'; c.style.flexDirection = 'column'; c.style.gap = '14px';
+    }
+  }
+
+  function next() {
+    if (idx < L.items.length - 1) { idx++; item(); window.scrollTo(0, 0); return; }
+    var max = L.items.length * 2, s = pts >= max * 0.85 ? 3 : pts >= max * 0.6 ? 2 : 1;
+    if (s > (best[L.key] || 0)) { best[L.key] = s; try { localStorage.setItem('lt32-classification-lab', JSON.stringify(best)); } catch (e) {} }
+    $('endStars').textContent = stars(s);
+    $('endHead').textContent = L.name + ' level: ' + pts + ' of ' + max;
+    $('endSub').textContent = s === 3 ? 'You have this one. Try the next level.' : 'Play it again and see if you can beat that.';
+    curScene = null; show('end');
+  }
+
+  $('btnNext').onclick = next;
+  $('btnHome').onclick = home;
+  $('btnLevels').onclick = home;
+  $('btnAgain').onclick = function () { startLevel(LEVELS.indexOf(L)); };
+  $('ltNum').textContent = LT.num; $('ltGame').textContent = LT.game; $('ltTitle').textContent = LT.title; $('ltCan').textContent = LT.can;
+  home(); requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

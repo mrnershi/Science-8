@@ -1,0 +1,711 @@
+<!doctype html>
+<!--
+LT PRACTICE GAME (Science 8, Sam). This is the LT 3.4 Scale game, built from LT-game-starter.html.
+The engine below is unchanged from the starter, so the notes still apply to the next game you make.
+
+TO MAKE A NEW GAME, change only these parts and leave the rest (the engine) alone:
+  1. <title> and the "crumb" button text in the header.
+  2. The CONTENT block (search "================= content"): EQ, LT, HOME, PARTS, LEVELS.
+     LT   = { num, title, game: 'Practice game', can: 'I can ...' }   shown on the menu page
+     HOME = list of [sceneName, cfg] that the menu picture cycles through (one per big idea in the LT)
+     EQ   = text for the equation chip on How and Why levels, or '' for none
+  3. The SCENES (search "canvas scenes" and "extra scenes"): draw new pictures for the new unit.
+     Each scene is function (cx, t, cfg) on a 600 x 220 canvas, t in seconds. Use COL[...] theme colors
+     and the helpers text(), dot(), curve(), seg(), arrowH(), arrowV(), arrowDown(), tint(), star().
+     The wave scenes here are examples; delete the ones the new unit does not use.
+  4. The Sources list in the menu page (search 'class="src"').
+  5. The storage key string (search localStorage) so stars do not mix between games.
+  6. Unit accent colors in :root if the unit has its own color.
+
+ITEM TYPES the engine already handles (each item also takes scene, cfg, after, afterCfg, say):
+  mc     { q, opts: [...], right: 0 }  first option is correct unless right is set; keep: true stops shuffling (A/B/C picks)
+  label  { scene, part, q, say }       tap a marker on the picture; marker spots come from PARTS {name: {x, y, say}}
+  num    { q, ans, unit, hint, say }   typed number, commas allowed, worked answer after two misses
+  order  { q, seq: [...], first }      tap chips in the right order
+  match  { ta, tf, sa, sf, q, say }    two sliders to match a dashed target (wave-specific, adapt or drop)
+  shift, tune                          one-slider challenges (wave-specific, adapt or drop)
+  fix    { lines: [...], flaw: i, opts: [...], say }  tap the wrong sentence, then pick the fix (first option is the fix)
+"after" swaps in a second picture once the item is solved, so the animation shows why.
+Scoring is built in: 2 points first try, 1 after one miss, 0 after that; 1 to 3 stars per level.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+<title>LT 3.4 — Shrinking the Solar System</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap">
+<style>
+/* Layout: one centered column. Home = three level cards under a live wave.
+   Play = moving picture on top, one short prompt, one way to answer, feedback, Next. */
+:root {
+  --bg: #EEF2EC; --surface: #FBFCF8; --ink: #1D2B28; --muted: #56696A; --line: #C9D4CD; --sage: #6B918F;
+  --tile-1: #A9C9C6; --tile-1-ink: #17302C;
+  --tile-2: #5E8C88; --tile-2-ink: #FBFCF8;
+  --tile-3: #2F564C; --tile-3-ink: #F6D98A;
+  --gold: #F0C768; --gold-ink: #3B2A05; --rust: #A34A1E;
+  --good: #DCEBD8; --good-ink: #1F4A33; --bad: #F3DDD2; --bad-ink: #7A2F10;
+  --wave-a: #2F564C; --wave-b: #B85B27;
+  --font-display: "Bricolage Grotesque", "Trebuchet MS", "Segoe UI", sans-serif;
+  --font-body: "Atkinson Hyperlegible", Verdana, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #131E1C; --surface: #1C2B28; --ink: #EAF0E8; --muted: #A3B6B2; --line: #334743; --sage: #8FB5B3;
+    --tile-1: #3E6661; --tile-1-ink: #F2F6EF; --tile-2: #55837E; --tile-2-ink: #FBFCF8; --tile-3: #7FAAA8; --tile-3-ink: #142320;
+    --gold: #F0C768; --gold-ink: #3B2A05; --rust: #E08A55;
+    --good: #21392D; --good-ink: #BFE3C7; --bad: #40261B; --bad-ink: #F2B899;
+    --wave-a: #A9C9C6; --wave-b: #E08A55; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #131E1C; --surface: #1C2B28; --ink: #EAF0E8; --muted: #A3B6B2; --line: #334743; --sage: #8FB5B3;
+  --tile-1: #3E6661; --tile-1-ink: #F2F6EF; --tile-2: #55837E; --tile-2-ink: #FBFCF8; --tile-3: #7FAAA8; --tile-3-ink: #142320;
+  --gold: #F0C768; --gold-ink: #3B2A05; --rust: #E08A55;
+  --good: #21392D; --good-ink: #BFE3C7; --bad: #40261B; --bad-ink: #F2B899;
+  --wave-a: #A9C9C6; --wave-b: #E08A55; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 18px; line-height: 1.4; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.app { max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; padding-block: 16px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+.bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.crumb { border: 0; background: none; padding: 4px 0; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; font-size: 14px; }
+.crumb:hover { color: var(--ink); }
+.eqchip { border: 2px dashed var(--line); border-radius: 10px; padding: 2px 12px; font-weight: 700; margin-left: auto; }
+.hud { font-family: var(--font-display); font-weight: 800; font-variant-numeric: tabular-nums; background: var(--gold); color: var(--gold-ink); border-radius: 999px; padding: 2px 14px; }
+
+canvas { display: block; width: 100%; aspect-ratio: 600 / 220; background: var(--surface); border: 2px solid var(--line); border-radius: 18px; }
+
+/* home */
+h1 { font-family: var(--font-display); font-weight: 800; font-size: clamp(36px, 7vw, 64px); line-height: 1; margin: 0; letter-spacing: -0.02em; }
+.lt { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ltnum { font-family: var(--font-display); font-weight: 800; font-size: clamp(22px, 3.4vw, 32px); background: var(--tile-3); color: var(--tile-3-ink); border-radius: 12px; padding: 4px 16px; line-height: 1.2; }
+.ltgame { font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; font-size: 14px; }
+.ican { margin: 0; font-size: clamp(20px, 3vw, 28px); font-weight: 700; line-height: 1.25; max-width: 28em; text-wrap: balance; }
+.sub { color: var(--muted); margin: 0; font-size: clamp(17px, 2.2vw, 21px); }
+.levels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.level { border: 0; border-radius: 20px; padding: 18px 16px; text-align: left; display: flex; flex-direction: column; gap: 4px; min-height: 170px; transition: transform 0.12s ease; }
+.level:hover { transform: translateY(-3px); }
+.level b { font-family: var(--font-display); font-weight: 800; font-size: clamp(30px, 5vw, 46px); line-height: 1; text-transform: uppercase; }
+.level span { font-size: 18px; font-weight: 700; }
+.level small { font-size: 15px; opacity: 0.85; }
+.level .stars { margin-top: auto; font-size: 24px; letter-spacing: 3px; }
+.l0 { background: var(--tile-1); color: var(--tile-1-ink); }
+.l1 { background: var(--tile-2); color: var(--tile-2-ink); }
+.l2 { background: var(--tile-3); color: var(--tile-3-ink); }
+@media (max-width: 620px) { .levels { grid-template-columns: minmax(0, 1fr); } .level { min-height: 0; } }
+
+.src { color: var(--muted); font-size: 15px; }
+.src summary { cursor: pointer; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; font-size: 13px; }
+.src ul { margin: 6px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.src p { margin: 8px 0 0; }
+.src a { color: var(--ink); overflow-wrap: anywhere; }
+
+/* play */
+.dots { display: flex; gap: 6px; flex-wrap: wrap; }
+.dots i { width: 22px; height: 8px; border-radius: 4px; background: var(--line); }
+.dots i.done { background: var(--sage); } .dots i.now { background: var(--gold); }
+.stage { position: relative; }
+.badge { position: absolute; transform: translate(-50%, -50%); width: 38px; height: 38px; border-radius: 50%; border: 3px solid var(--ink); background: var(--gold); color: var(--gold-ink); font-family: var(--font-display); font-weight: 800; font-size: 19px; padding: 0; }
+.badge:hover { transform: translate(-50%, -50%) scale(1.12); }
+.badge.no { background: var(--bad); color: var(--bad-ink); border-color: var(--bad-ink); opacity: 0.7; }
+.badge.yes { background: var(--good-ink); color: var(--good); border-color: var(--good-ink); }
+@media (max-width: 480px) { .badge { width: 30px; height: 30px; font-size: 15px; border-width: 2px; } }
+.prompt { font-family: var(--font-display); font-weight: 700; font-size: clamp(24px, 3.6vw, 36px); line-height: 1.12; margin: 0; text-wrap: balance; }
+.opts { display: grid; gap: 10px; }
+.opts.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.opts.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.opts.three .opt { text-align: center; font-family: var(--font-display); font-size: 26px; }
+.chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.chip { border: 2px solid var(--line); background: var(--surface); border-radius: 999px; padding: 10px 18px; font-weight: 700; font-size: clamp(17px, 2.2vw, 21px); }
+.chip:hover:not(:disabled) { border-color: var(--sage); }
+.chip.yes { background: var(--good); color: var(--good-ink); border-color: var(--good-ink); }
+.sliders.one { grid-template-columns: minmax(0, 1fr); }
+.opt { border: 2px solid var(--line); background: var(--surface); border-radius: 14px; padding: 14px 16px; text-align: left; font-size: clamp(18px, 2.3vw, 22px); font-weight: 700; }
+.opt:hover:not(:disabled) { border-color: var(--sage); }
+.opt.no { background: var(--bad); color: var(--bad-ink); border-color: var(--bad); text-decoration: line-through; }
+.opt.yes { background: var(--good); color: var(--good-ink); border-color: var(--good-ink); }
+.opt.flaw { background: var(--bad); color: var(--bad-ink); border-color: var(--bad-ink); }
+.opt:disabled { cursor: default; }
+.say { font-weight: 400; }
+.numrow { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.numrow input { font: inherit; font-size: 26px; font-weight: 700; width: 9em; max-width: 100%; padding: 8px 12px; border: 2px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); }
+.unit { font-size: 22px; font-weight: 700; color: var(--muted); }
+.btn { border: 0; background: var(--tile-3); color: var(--tile-3-ink); border-radius: 12px; padding: 12px 24px; font-weight: 700; font-size: 20px; }
+.btn.ghost { background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 2px var(--line); }
+.sliders { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; }
+.sliders label { display: flex; flex-direction: column; gap: 4px; font-weight: 700; }
+.sliders input { width: 100%; accent-color: var(--wave-b); height: 28px; }
+.readout { color: var(--muted); font-variant-numeric: tabular-nums; }
+.readout b { color: var(--ink); }
+@media (max-width: 520px) { .sliders { grid-template-columns: minmax(0, 1fr); } }
+#controls { display: flex; flex-direction: column; gap: 12px; }
+.fb { border-radius: 14px; padding: 12px 16px; font-size: clamp(17px, 2.1vw, 20px); }
+.fb.good { background: var(--good); color: var(--good-ink); }
+.fb.hint { background: var(--bad); color: var(--bad-ink); }
+.fb b { font-family: var(--font-display); }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+
+/* end */
+.end { text-align: center; display: flex; flex-direction: column; gap: 14px; align-items: center; padding-block: 24px; }
+.bigstars { font-size: clamp(54px, 12vw, 96px); letter-spacing: 8px; color: var(--gold); line-height: 1; -webkit-text-stroke: 2px var(--gold-ink); }
+.end h2 { font-family: var(--font-display); font-weight: 800; font-size: clamp(30px, 6vw, 52px); margin: 0; line-height: 1; }
+@media (prefers-reduced-motion: reduce) { .level, .badge { transition: none; } }
+</style>
+
+</head>
+<body>
+<div class="app">
+  <header class="bar">
+    <button class="crumb" id="btnHome" type="button">Our Solar System · LT 3.4</button>
+    <span class="eqchip" id="eqChip" hidden>v = fλ</span>
+    <span class="hud" id="hud" hidden></span>
+  </header>
+
+  <section id="vHome" style="display:flex;flex-direction:column;gap:16px">
+    <div class="lt"><span class="ltnum" id="ltNum"></span><span class="ltgame" id="ltGame"></span></div>
+    <h1 id="ltTitle"></h1>
+    <p class="ican" id="ltCan"></p>
+    <canvas id="cvHome" role="img" aria-label="Moving pictures of the ideas in this learning target"></canvas>
+    <p class="sub">Three levels. Start anywhere. Play as many times as you want.</p>
+    <div class="levels" id="levels"></div>
+    <details class="src">
+      <summary>Sources</summary>
+      <p>The science in this game was checked against these sources.</p>
+      <ul>
+        <li>Fraknoi, A., Morrison, D., &amp; Wolff, S. C. (2022). <i>Astronomy 2e</i>. OpenStax. Sections 1.4 Numbers in Astronomy; 7.1 Overview of Our Planetary System. <a href="https://openstax.org/books/astronomy-2e/pages/7-1-overview-of-our-planetary-system" target="_blank" rel="noopener">openstax.org/books/astronomy-2e</a></li>
+        <li>NASA/JPL Edu. <i>Make a Scale Solar System</i>. <a href="https://www.jpl.nasa.gov/edu/resources/project/make-a-scale-solar-system/" target="_blank" rel="noopener">jpl.nasa.gov/edu</a></li>
+        <li>NASA Space Science Data Coordinated Archive. <i>Planetary Fact Sheets</i>. <a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/" target="_blank" rel="noopener">nssdc.gsfc.nasa.gov/planetary/factsheet</a></li>
+      </ul>
+      <p>Every number in this game stays in one unit, so no converting is needed. The objects are invented, so the practice is in the scaling rather than in recalling a particular planet.</p>
+    </details>
+  </section>
+
+  <section id="vPlay" hidden style="display:flex;flex-direction:column;gap:14px">
+    <div class="dots" id="dots"></div>
+    <div class="stage" id="stage"><canvas id="cv" role="img" aria-label="Animated picture for this question"></canvas></div>
+    <p class="prompt" id="prompt"></p>
+    <div id="controls"></div>
+    <div class="fb" id="fb" hidden></div>
+    <div class="row"><button class="btn" id="btnNext" type="button" hidden>Next</button></div>
+  </section>
+
+  <section id="vEnd" hidden>
+    <div class="end">
+      <div class="bigstars" id="endStars"></div>
+      <h2 id="endHead"></h2>
+      <p class="sub" id="endSub"></p>
+      <div class="row" style="justify-content:center">
+        <button class="btn" id="btnAgain" type="button">Play again</button>
+        <button class="btn ghost" id="btnLevels" type="button">All levels</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var TAU = Math.PI * 2;
+
+  /* ================= content ================= */
+  var EQ = 'scale = real ÷ model';
+  var LT = { num: 'LT 3.4', title: 'Shrinking the Solar System', game: 'Practice game',
+    can: 'I can work out a scale factor, use it to find a real or a model size, and say why distances are so much harder to show to scale than sizes.' };
+
+  var KEY = { cm: '1', km: '20,000' };
+
+  var HOME = [
+    ['scalekey', KEY],
+    ['row', {}],
+    ['distgap', { honest: false }],
+    ['twoscales', {}]
+  ];
+
+  var RUL = { aMM: '88 mm', aReal: '126,000 km', bMM: '44 mm', bReal: '?' };
+
+  var PARTS = {
+    'known object':   { x: 160, y: 110, say: 'The known object is the one whose real size you were given. That one real size is what turns a ratio into kilometres.' },
+    'unknown object': { x: 430, y: 110, say: 'The unknown object is the one you are solving for. You measure it in the picture, then scale it up.' },
+    'ruler':          { x: 160, y: 40,  say: 'The ruler gives the measured length in the picture. Two measured lengths give you the ratio you scale by.' }
+  };
+  function label(part) { return { type: 'label', scene: 'parts', part: part, q: 'Tap the ' + part + '.', say: PARTS[part].say }; }
+
+  var LEVELS = [
+    { key: 'what', name: 'What', tag: 'Name it', note: '10 quick ones', items: [
+      { type: 'mc', scene: 'scalekey', cfg: KEY,
+        q: 'A scale factor tells you…',
+        opts: ['how much real size each unit on the model stands for', 'how heavy the model is', 'how far away the real object is from us'],
+        say: 'It is the trade rate between model and real. Here, every centimetre stands for 20,000 km.' },
+      { type: 'mc', scene: 'scalekey', cfg: KEY,
+        q: 'Two models of the same planet are built. One uses 1 cm = 10,000 km, the other 1 cm = 40,000 km. Which model is bigger?',
+        opts: ['the 1 cm = 10,000 km model', 'the 1 cm = 40,000 km model', 'they come out the same size'],
+        say: 'The 1 cm = 10,000 km model. The fewer kilometres each centimetre carries, the more centimetres you need.' },
+      label('known object'), label('unknown object'), label('ruler'),
+      { type: 'mc', scene: 'row',
+        q: 'Scientists use scale models because…',
+        opts: ['the real thing is far too big to see all at once', 'models are always exactly right', 'nobody has measured the real sizes'],
+        say: 'A model puts something enormous where you can take it in at a glance.' },
+      { type: 'mc', scene: 'twoscales',
+        q: 'The thing a scale model of the solar system cannot do is…',
+        opts: ['show the sizes and the distances at the same scale and still fit anywhere', 'show the shape of the planets', 'show which planet is biggest'],
+        say: 'Sizes and distances are so far apart that one scale cannot serve both on a desk.' },
+      { type: 'mc', scene: 'distgap', cfg: { honest: false },
+        q: 'In this classroom model the planets are spread evenly along a shelf. Compared with the real system, the gaps are…',
+        opts: ['far too small for the sizes shown', 'far too big for the sizes shown', 'exactly right'],
+        say: 'Far too small. The sizes were kept honest and the gaps were squashed to make it fit.' },
+      { type: 'mc', scene: 'ruler', cfg: RUL,
+        q: 'To get an unknown real size out of a picture, you need…',
+        opts: ['one real size you already know, plus both measured lengths', 'the mass of each object', 'the colour of each object'],
+        say: 'Measurements alone give a ratio. One known real size turns that ratio into kilometres.' },
+      { type: 'mc', scene: 'scalekey', cfg: KEY,
+        q: 'A model counts as “to scale” when…',
+        opts: ['every length has been shrunk by the same factor', 'the biggest thing has been shrunk the most', 'each object has been shrunk to fit its own box'],
+        say: 'One factor, applied to everything. The moment you use two, it is not to scale.' }
+    ] },
+
+    { key: 'how', name: 'How', tag: 'Work it out', note: '9 challenges', items: [
+      { type: 'num', scene: 'scalekey', cfg: KEY,
+        q: 'On this model 1 cm stands for 20,000 km. A model planet is 6 cm across. How wide is the real planet?',
+        ans: 120000, unit: 'km', hint: 'real = model × scale.',
+        say: '6 × 20,000 = <b>120,000 km</b>' },
+      { type: 'num', scene: 'scalekey', cfg: KEY,
+        q: 'Same model, 1 cm for 20,000 km. A real planet is 50,000 km across. How wide is it on the model?',
+        ans: 2.5, unit: 'cm', hint: 'model = real ÷ scale.',
+        say: '50,000 ÷ 20,000 = <b>2.5 cm</b>' },
+      { type: 'order', scene: 'ruler', cfg: RUL,
+        q: 'Put the steps in order for getting an unknown real size out of a picture.',
+        seq: ['Measure both objects in the picture', 'Work out how many times longer one is', 'Take the real size you were given', 'Multiply it by that same number'],
+        first: 'Start with the ruler.',
+        say: 'Measure, compare, then carry the same ratio over to the real sizes.' },
+      { type: 'num', scene: 'ruler', cfg: RUL,
+        q: 'Object P measures 88 mm here and is really 126,000 km across. Object Q measures 44 mm. How wide is Object Q?',
+        ans: 63000, unit: 'km', hint: 'Q is half as long in the picture, so it is half as wide for real.',
+        say: '44 ÷ 88 = 0.5, and 0.5 × 126,000 = <b>63,000 km</b>' },
+      { type: 'num', scene: 'ruler', cfg: { aMM: '30 mm', aReal: '24,000 km', bMM: '75 mm', bReal: '?' },
+        q: 'Object P measures 30 mm here and is really 24,000 km across. Object Q measures 75 mm. How wide is Object Q?',
+        ans: 60000, unit: 'km', hint: '75 ÷ 30 = 2.5. Multiply, do not add.',
+        say: '75 ÷ 30 = 2.5, and 2.5 × 24,000 = <b>60,000 km</b>' },
+      { type: 'num', scene: 'scalekey', cfg: { cm: '?', km: '?' },
+        q: 'A star that is really 1,400,000 km across is drawn 70 cm wide. How many kilometres does 1 cm stand for?',
+        ans: 20000, unit: 'km', hint: 'scale = real ÷ model.',
+        say: '1,400,000 ÷ 70 = <b>20,000 km</b> for every centimetre.' },
+      { type: 'num', scene: 'scalekey', cfg: KEY,
+        q: 'On that same model, 1 cm for 20,000 km, how wide is a planet that is really 7,000 km across?',
+        ans: 0.35, unit: 'cm', hint: 'model = real ÷ scale. The answer is less than one centimetre.',
+        say: '7,000 ÷ 20,000 = <b>0.35 cm</b>, about the width of a grain of rice.' },
+      { type: 'num', scene: 'distgap', cfg: { honest: true },
+        q: 'Same model again. The real distance from the star out to that planet is 70,000,000 km. How far out does it sit on the model?',
+        ans: 3500, unit: 'cm', hint: 'Use the same scale for distance: 70,000,000 ÷ 20,000.',
+        say: '70,000,000 ÷ 20,000 = <b>3,500 cm</b>, which is 35 metres down the corridor.' },
+      { type: 'mc', scene: 'twoscales',
+        q: 'That model planet is 0.35 cm across and sits 3,500 cm out. Why will the model not fit in a classroom?',
+        opts: ['the distances come out enormous while the sizes come out tiny', 'the planet comes out too big to carry', 'the scale factor was worked out wrongly'],
+        say: 'Nothing went wrong. Honest scaling puts a grain of rice 35 metres from the star.' }
+    ] },
+
+    { key: 'why', name: 'Why', tag: 'Fix the reasoning', note: '6 explanations to repair', items: [
+      { type: 'fix', scene: 'distgap', cfg: { honest: false },
+        lines: ['A model of the solar system sits along a classroom shelf.',
+                'Each planet has been drawn the right size for the scale.',
+                'The gaps between them were shrunk much more than the planets were, and it is still a true scale model.'],
+        flaw: 2,
+        opts: ['Once the gaps use a different factor from the sizes, it is no longer a true scale model.',
+               'The gaps do not count, because only the planets are objects.',
+               'It is still to scale, because every planet is the right size.'],
+        say: 'To scale means one factor for everything. Shelf models quietly use two.' },
+      { type: 'fix', scene: 'scalekey', cfg: KEY,
+        lines: ['This model uses 1 cm for every 20,000 km.',
+                'The planets have all been drawn using that factor.',
+                'The star was drawn bigger than the factor allows, so that it would look impressive.'],
+        flaw: 2,
+        opts: ['Then the model is no longer to scale. The same factor has to be used for the star as well.',
+               'That is fine, because stars are allowed their own scale.',
+               'That is fine, because the star is not a planet.'],
+        say: 'One object off the factor breaks the whole model. There is no exception for the biggest thing.' },
+      { type: 'fix', scene: 'row',
+        lines: ['A scale model shows how big things are compared with one another.',
+                'That is what makes it useful for something as large as a solar system.',
+                'A scale model is exactly like the real thing, only smaller.'],
+        flaw: 2,
+        opts: ['A scale model always leaves something out. It shows the proportions, not everything.',
+               'A scale model is exactly like the real thing in every way.',
+               'A scale model is useless, because it leaves things out.'],
+        say: 'Useful and incomplete at the same time. Knowing what a model drops is part of using it.' },
+      { type: 'fix', scene: 'ruler', cfg: { aMM: '30 mm', aReal: '24,000 km', bMM: '75 mm', bReal: '?' },
+        lines: ['Object P measures 30 mm in the picture and is really 24,000 km across.',
+                'Object Q measures 75 mm in the picture.',
+                'Q is 45 mm longer than P, so Q must be 45,000 km wider: 69,000 km.'],
+        flaw: 2,
+        opts: ['Q is 2.5 times as long as P, so Q is 2.5 × 24,000 = 60,000 km across.',
+               'Q is 45 mm longer, so Q is 45 km wider: 24,045 km.',
+               'P and Q are the same real size, because they are in the same picture.'],
+        say: 'Scaling multiplies, it never adds. Find how many times, not how many more.' },
+      { type: 'fix', scene: 'twoscales',
+        lines: ['On this model 1 cm stands for 20,000 km.',
+                'A planet 7,000 km across comes out 0.35 cm wide.',
+                'That is too small to see properly, so the scale factor must be wrong.'],
+        flaw: 2,
+        opts: ['The factor is right. Planets really are that tiny next to the distances, and the model is showing you so.',
+               'The factor is wrong, because a model should always be easy to see.',
+               'The factor is wrong, because planets cannot be smaller than 1 cm.'],
+        say: 'An uncomfortable answer is not a wrong answer. That discomfort is the point of the exercise.' },
+      { type: 'fix', scene: 'distgap', cfg: { honest: true },
+        lines: ['Planet sizes are easy to show on one sheet of paper.',
+                'Planet distances are much harder to show on the same sheet.',
+                'That is because nobody has measured the distances accurately enough.'],
+        flaw: 2,
+        opts: ['That is because the distances are thousands of times bigger than the sizes, so one scale cannot fit both.',
+               'That is because distances keep changing, so they cannot be drawn.',
+               'That is because paper is not wide enough for any scale at all.'],
+        say: 'The distances are known to enormous precision. The trouble is the size of the numbers, not our ignorance of them.' }
+    ] }
+  ];
+  /* ================= canvas scenes (600 x 220) ================= */
+  var COL = {}, sceneStart = 0, still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function readColors() {
+    var cs = getComputedStyle(document.documentElement);
+    ['ink', 'muted', 'line', 'sage', 'wave-a', 'wave-b', 'gold', 'rust'].forEach(function (k) { COL[k] = cs.getPropertyValue('--' + k).trim(); });
+  }
+  function fit(cv) {
+    var w = cv.clientWidth, h = cv.clientHeight, d = window.devicePixelRatio || 1;
+    if (!w || !h) return null;
+    var W = Math.round(w * d), H = Math.round(h * d);
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    var cx = cv.getContext('2d');
+    cx.setTransform(cv.width / 600, 0, 0, cv.height / 220, 0, 0);
+    cx.clearRect(0, 0, 600, 220); cx.lineCap = 'round'; cx.lineJoin = 'round'; cx.globalAlpha = 1; cx.setLineDash([]);
+    return cx;
+  }
+  function text(cx, s, x, y, col, align, size, bold) {
+    cx.fillStyle = col; cx.textAlign = align || 'left';
+    cx.font = (bold ? '700 ' : '400 ') + (size || 15) + 'px "Atkinson Hyperlegible", Verdana, sans-serif';
+    cx.fillText(String(s), x, y);
+  }
+  function dot(cx, x, y, r, col) { cx.beginPath(); cx.arc(x, y, r, 0, TAU); cx.fillStyle = col; cx.fill(); }
+  function curve(cx, fn, x0, x1, col, lw, dash) {
+    cx.beginPath(); for (var x = x0; x <= x1; x += 2) { if (x === x0) cx.moveTo(x, fn(x)); else cx.lineTo(x, fn(x)); }
+    cx.strokeStyle = col; cx.lineWidth = lw; cx.setLineDash(dash || []); cx.stroke(); cx.setLineDash([]);
+  }
+  function seg(cx, x0, y0, x1, y1, col, lw, dash, head) {
+    cx.strokeStyle = col; cx.lineWidth = lw; cx.setLineDash(dash || []); cx.beginPath(); cx.moveTo(x0, y0); cx.lineTo(x1, y1); cx.stroke(); cx.setLineDash([]);
+    if (head) { var a = Math.atan2(y1 - y0, x1 - x0), mx = x0 + (x1 - x0) * 0.58, my = y0 + (y1 - y0) * 0.58;
+      cx.beginPath(); cx.moveTo(mx - 12 * Math.cos(a - 0.5), my - 12 * Math.sin(a - 0.5)); cx.lineTo(mx, my); cx.lineTo(mx - 12 * Math.cos(a + 0.5), my - 12 * Math.sin(a + 0.5)); cx.stroke(); }
+  }
+  function arrowH(cx, x0, x1, y, col) {
+    cx.strokeStyle = col; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(x0, y); cx.lineTo(x1, y);
+    cx.moveTo(x0 + 9, y - 6); cx.lineTo(x0, y); cx.lineTo(x0 + 9, y + 6);
+    cx.moveTo(x1 - 9, y - 6); cx.lineTo(x1, y); cx.lineTo(x1 - 9, y + 6); cx.stroke();
+  }
+  function arrowDown(cx, x, y0, y1, col) {
+    seg(cx, x, y0, x, y1 - 8, col, 3);
+    cx.beginPath(); cx.moveTo(x - 7, y1 - 10); cx.lineTo(x + 7, y1 - 10); cx.lineTo(x, y1); cx.closePath(); cx.fillStyle = col; cx.fill();
+  }
+  function arrowV(cx, x, y0, y1, col) {
+    cx.strokeStyle = col; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(x, y0); cx.lineTo(x, y1);
+    cx.moveTo(x - 6, y0 + 9); cx.lineTo(x, y0); cx.lineTo(x + 6, y0 + 9);
+    cx.moveTo(x - 6, y1 - 9); cx.lineTo(x, y1); cx.lineTo(x + 6, y1 - 9); cx.stroke();
+  }
+  function star(cx, x, y, r, col, alpha) {
+    cx.globalAlpha = alpha || 1; cx.beginPath();
+    for (var i = 0; i < 10; i++) { var a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.45 : r; cx.lineTo(x + q * Math.cos(a), y + q * Math.sin(a)); }
+    cx.closePath(); cx.fillStyle = col; cx.fill(); cx.globalAlpha = 1;
+  }
+  var match = { a: 2, f: 1 }, shiftS = 0, tuneI = 0, FREQS = [50, 100, 150, 300];
+
+  /* ---------- body helpers ---------- */
+  function ball(cx, x, y, r, kind, t) {
+    var col = kind === 'rock' ? COL.rust : kind === 'gas' ? COL.sage : COL['wave-a'];
+    dot(cx, x, y, r, col);
+    if (r > 7) {
+      cx.save(); cx.beginPath(); cx.arc(x, y, r, 0, TAU); cx.clip();
+      cx.globalAlpha = 0.2; cx.fillStyle = COL.ink;
+      for (var k = 0; k < 3; k++) { var yy = y - r + (((still ? 7 : (t || 0) * 9) + k * r * 0.66) % (2 * r)); cx.fillRect(x - r, yy, r * 2, Math.max(2, r * 0.14)); }
+      cx.globalAlpha = 1; cx.restore();
+    }
+    cx.strokeStyle = COL.ink; cx.lineWidth = Math.max(1.2, r * 0.07); cx.beginPath(); cx.arc(x, y, r, 0, TAU); cx.stroke();
+  }
+  function tickbar(cx, x0, x1, y, col) {
+    seg(cx, x0, y, x1, y, col, 2.5);
+    seg(cx, x0, y - 7, x0, y + 7, col, 2.5);
+    seg(cx, x1, y - 7, x1, y + 7, col, 2.5);
+  }
+  function rightArrow(cx, x0, x1, y, col, lw, dash) {
+    seg(cx, x0, y, x1 - 9, y, col, lw || 3, dash);
+    cx.beginPath(); cx.moveTo(x1 - 11, y - 7); cx.lineTo(x1 - 11, y + 7); cx.lineTo(x1, y); cx.closePath(); cx.fillStyle = col; cx.fill();
+  }
+
+  var SCENES = {};
+  SCENES.scalekey = function (cx, t, c) {
+    c = c || {};
+    text(cx, 'the scale of this model', 300, 32, COL.ink, 'center', 16, true);
+    ball(cx, 150, 86, 16, 'rock', t);
+    tickbar(cx, 110, 190, 122, COL.ink);
+    text(cx, (c.cm || '1') + ' cm on the model', 150, 148, COL.ink, 'center', 15, true);
+    text(cx, 'stands for', 300, 116, COL.muted, 'center', 15, true);
+    ball(cx, 450, 80, 36, 'rock', t);
+    tickbar(cx, 360, 540, 122, COL.ink);
+    text(cx, (c.km || '20,000') + ' km for real', 450, 148, COL['wave-b'], 'center', 15, true);
+    text(cx, 'every length in the model shrinks by this same factor', 300, 192, COL.muted, 'center', 14);
+  };
+  SCENES.ruler = function (cx, t, c) {
+    c = c || {};
+    tickbar(cx, 116, 204, 40, COL.ink);
+    text(cx, c.aMM || '88 mm', 214, 46, COL.ink, 'left', 15, true);
+    ball(cx, 160, 110, 44, 'gas', t);
+    text(cx, 'real: ' + (c.aReal || '126,000 km'), 160, 184, COL['wave-b'], 'center', 15, true);
+    tickbar(cx, 408, 452, 40, COL.ink);
+    text(cx, c.bMM || '44 mm', 462, 46, COL.ink, 'left', 15, true);
+    ball(cx, 430, 110, 22, 'rock', t);
+    text(cx, 'real: ' + (c.bReal || '?'), 430, 184, COL['wave-b'], 'center', 15, true);
+    text(cx, 'Object P', 160, 210, COL.muted, 'center', 14, true);
+    text(cx, 'Object Q', 430, 210, COL.muted, 'center', 14, true);
+  };
+  SCENES.parts = function (cx) { SCENES.ruler(cx, 0, { aMM: '88 mm', aReal: '126,000 km', bMM: '44 mm', bReal: '?' }); };
+  SCENES.row = function (cx, t) {
+    var set = [[70, 34, 'gas'], [168, 26, 'gas'], [242, 15, 'ice'], [300, 13, 'ice'], [348, 9, 'rock'], [386, 8, 'rock'], [420, 6, 'rock'], [448, 4, 'rock']];
+    seg(cx, 30, 172, 570, 172, COL.line, 2, [6, 6]);
+    set.forEach(function (s) { ball(cx, s[0], 172 - s[1], s[1], s[2], t); });
+    text(cx, 'sizes drawn to one scale', 30, 34, COL.ink, 'left', 16, true);
+    text(cx, 'the gaps here mean nothing — only the sizes are to scale', 30, 200, COL.muted, 'left', 13);
+  };
+  SCENES.twoscales = function (cx, t) {
+    text(cx, 'at 1 cm = 20,000 km', 30, 30, COL.ink, 'left', 16, true);
+    text(cx, 'the size of a planet', 30, 72, COL.muted, 'left', 14);
+    ball(cx, 230, 67, 4, 'rock', t);
+    text(cx, '0.35 cm', 252, 72, COL['wave-b'], 'left', 15, true);
+    seg(cx, 30, 100, 570, 100, COL.line, 1.5, [5, 5]);
+    text(cx, 'the distance out to it', 30, 138, COL.muted, 'left', 14);
+    rightArrow(cx, 230, 572, 133, COL['wave-b'], 4);
+    text(cx, '3,500 cm — and it keeps going', 230, 164, COL['wave-b'], 'left', 15, true);
+    text(cx, 'one honest scale, two results that cannot share a desk', 30, 200, COL.muted, 'left', 13);
+  };
+  SCENES.distgap = function (cx, t, c) {
+    c = c || {};
+    seg(cx, 24, 140, 576, 140, COL.line, 3);
+    if (!c.honest) {
+      star(cx, 50, 122, 17, COL.gold);
+      [[140, 7], [215, 6], [290, 7], [365, 13], [440, 11], [515, 9]].forEach(function (p, i) {
+        ball(cx, p[0], 140 - p[1], p[1], i > 2 ? 'gas' : 'rock', t);
+      });
+      text(cx, 'classroom shelf model', 300, 42, COL.ink, 'center', 16, true);
+      text(cx, 'sizes to scale, gaps squashed to fit the room', 300, 182, COL.rust, 'center', 14, true);
+    } else {
+      star(cx, 50, 122, 17, COL.gold);
+      ball(cx, 128, 136, 4, 'rock', t);
+      text(cx, 'first planet', 128, 166, COL.muted, 'center', 13);
+      rightArrow(cx, 170, 560, 110, COL['wave-b'], 4, [11, 8]);
+      text(cx, 'the next one is 35 metres that way', 366, 96, COL['wave-b'], 'center', 15, true);
+      text(cx, 'the same scale, kept honest', 300, 42, COL.ink, 'center', 16, true);
+      text(cx, 'nothing is squashed, and nothing fits on the page', 300, 190, COL.sage, 'center', 14, true);
+    }
+  };
+  var curScene = null, curCfg = null;
+  function setScene(name, cfg) { curScene = name; curCfg = cfg || {}; sceneStart = performance.now(); readColors(); if (still) requestAnimationFrame(frame); }
+  function frame(ms) {
+    var home = !$('vHome').hidden && $('vHome').style.display !== 'none';
+    if (home) { var hx = fit($('cvHome')); if (hx) { var hs = HOME[still ? 0 : Math.floor(ms / 5000) % HOME.length]; SCENES[hs[0]](hx, still ? 1.9 : (ms % 5000) / 1000, hs[1] || {}); } }
+    else if (curScene) { var cx = fit($('cv')); if (cx) SCENES[curScene](cx, still ? 1.9 : (ms - sceneStart) / 1000, curCfg); }
+    if (!still) requestAnimationFrame(frame);
+  }
+
+  /* ================= game ================= */
+  var best = {};
+  try { best = JSON.parse(localStorage.getItem('lt34-scale-lab') || '{}') || {}; } catch (e) { best = {}; }
+  var L = null, idx = 0, pts = 0, misses = 0, solved = false;
+
+  function show(v) {
+    $('vHome').style.display = v === 'home' ? 'flex' : 'none';
+    $('vPlay').hidden = v !== 'play'; $('vPlay').style.display = v === 'play' ? 'flex' : 'none';
+    $('vEnd').hidden = v !== 'end';
+    $('hud').hidden = v !== 'play'; $('eqChip').hidden = !(v === 'play' && L && L.key !== 'what' && EQ); $('eqChip').textContent = EQ;
+    window.scrollTo(0, 0);
+  }
+  function stars(n) { return '★★★'.slice(0, n) + '☆☆☆'.slice(0, 3 - n); }
+  function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), x = a[i]; a[i] = a[j]; a[j] = x; } return a; }
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+
+  function home() {
+    L = null; curScene = null; readColors();
+    var box = $('levels'); box.textContent = '';
+    LEVELS.forEach(function (lv, i) {
+      var b = el('button', 'level l' + i); b.type = 'button';
+      b.appendChild(el('b', '', lv.name)); b.appendChild(el('span', '', lv.tag)); b.appendChild(el('small', '', lv.note));
+      var s = el('div', 'stars', stars(best[lv.key] || 0)); s.setAttribute('aria-label', (best[lv.key] || 0) + ' of 3 stars'); b.appendChild(s);
+      b.onclick = function () { startLevel(i); };
+      box.appendChild(b);
+    });
+    show('home'); if (still) requestAnimationFrame(frame);
+  }
+  function startLevel(i) { L = LEVELS[i]; idx = 0; pts = 0; show('play'); item(); }
+  function hud() { $('hud').textContent = pts + ' / ' + (L.items.length * 2); }
+
+  function fb(kind, html) { var f = $('fb'); f.hidden = false; f.className = 'fb ' + kind; f.innerHTML = html; }
+  function win(it) {
+    solved = true; var got = Math.max(0, 2 - misses); pts += got; hud();
+    fb('good', '<b>' + (got === 2 ? 'Yes! +2' : got === 1 ? 'Got it. +1' : 'Now you have it.') + '</b> ' + it.say);
+    if (it.after) setScene(it.after, it.afterCfg || it.cfg);
+    var n = $('btnNext'); n.hidden = false; n.textContent = idx === L.items.length - 1 ? 'Finish' : 'Next'; try { n.focus({ preventScroll: true }); } catch (e) {}
+  }
+  function optionButtons(list, right, onRight, cls, keep) {
+    var wrap = el('div', 'opts' + (cls ? ' ' + cls : ''));
+    (keep ? function (a) { return a; } : shuffle)(list.map(function (txt, i) { return { txt: txt, ok: i === right }; })).forEach(function (o) {
+      var b = el('button', 'opt', o.txt); b.type = 'button';
+      b.onclick = function () {
+        if (o.ok) { b.classList.add('yes'); Array.prototype.forEach.call(wrap.children, function (c) { c.disabled = true; }); onRight(); }
+        else { b.classList.add('no'); b.disabled = true; misses++; fb('hint', 'Not that one. Look again and try another.'); }
+      };
+      wrap.appendChild(b);
+    });
+    return wrap;
+  }
+
+  function item() {
+    var it = L.items[idx], c = $('controls'); misses = 0; solved = false;
+    c.textContent = ''; $('fb').hidden = true; $('btnNext').hidden = true; hud();
+    Array.prototype.slice.call($('stage').querySelectorAll('.badge')).forEach(function (b) { b.remove(); });
+    var d = $('dots'); d.textContent = '';
+    L.items.forEach(function (_, i) { d.appendChild(el('i', i < idx ? 'done' : i === idx ? 'now' : '')); });
+    $('prompt').textContent = it.q || '';
+
+    if (it.type === 'mc') {
+      setScene(it.scene, it.cfg);
+      c.appendChild(optionButtons(it.opts, it.right || 0, function () { win(it); }, it.keep ? 'three' : it.opts.length === 2 ? 'two' : '', it.keep));
+    }
+    else if (it.type === 'label') {
+      setScene(it.scene || 'label', it.cfg);
+      var letters = shuffle(['A', 'B', 'C', 'D']);
+      Object.keys(PARTS).forEach(function (k, i) {
+        var b = el('button', 'badge', letters[i]); b.type = 'button';
+        b.style.left = (PARTS[k].x / 6) + '%'; b.style.top = (PARTS[k].y / 2.2) + '%';
+        b.setAttribute('aria-label', 'Marker ' + letters[i]);
+        b.onclick = function () {
+          if (solved) return;
+          if (k === it.part) { b.classList.add('yes'); win(it); }
+          else { b.classList.add('no'); b.disabled = true; misses++; fb('hint', 'Not that one. Try another marker.'); }
+        };
+        $('stage').appendChild(b);
+      });
+    }
+    else if (it.type === 'num') {
+      setScene(it.scene, it.cfg);
+      var row = el('div', 'numrow'), inp = el('input'), go = el('button', 'btn', 'Check');
+      inp.type = 'text'; inp.inputMode = 'decimal'; inp.id = 'numIn'; inp.autocomplete = 'off'; inp.setAttribute('aria-label', 'Your answer in ' + it.unit);
+      go.type = 'button';
+      var check = function () {
+        if (solved) return;
+        var v = parseFloat(inp.value.replace(/[,\s]/g, ''));
+        if (isNaN(v)) { fb('hint', 'Type a number first.'); return; }
+        if (Math.abs(v - it.ans) <= Math.abs(it.ans) * 0.02) { inp.disabled = go.disabled = true; win(it); }
+        else {
+          misses++;
+          if (misses >= 2) { inp.disabled = go.disabled = true; solved = true; hud();
+            fb('hint', '<b>Here is how it works.</b> ' + it.say);
+            var n = $('btnNext'); n.hidden = false; n.textContent = idx === L.items.length - 1 ? 'Finish' : 'Next'; }
+          else fb('hint', '<b>Not yet.</b> ' + it.hint);
+        }
+      };
+      go.onclick = check; inp.onkeydown = function (e) { if (e.key === 'Enter') check(); };
+      row.appendChild(inp); row.appendChild(el('span', 'unit', it.unit)); row.appendChild(go); c.appendChild(row);
+    }
+    else if (it.type === 'match') {
+      match.a = it.sa; match.f = it.sf; setScene('match', it);
+      var box = el('div', 'sliders'), read = el('div', 'readout');
+      var mk = function (name, key, min, max) {
+        var lab = el('label', '', name), r = el('input');
+        r.type = 'range'; r.min = min; r.max = max; r.step = 1; r.value = match[key]; r.id = 'sl_' + key;
+        r.oninput = function () { if (!solved) { match[key] = +r.value; upd(); } else r.value = match[key]; };
+        lab.appendChild(r); box.appendChild(lab);
+      };
+      var upd = function () { read.innerHTML = 'speed <b>12 m/s</b>, frequency <b>' + match.f + ' Hz</b>, wavelength <b>' + (12 / match.f) + ' m</b>'; };
+      mk('Amplitude', 'a', 1, 5); mk('Frequency', 'f', 1, 4); upd();
+      var chk = el('button', 'btn', 'Check'); chk.type = 'button';
+      chk.onclick = function () {
+        if (solved) return;
+        if (match.a === it.ta && match.f === it.tf) { chk.disabled = true; win(it); }
+        else { misses++; fb('hint', match.f !== it.tf ? '<b>Not yet.</b> Count the waves. Do you have as many as the dashed one?' : '<b>Close.</b> Compare how tall the two waves are.'); }
+      };
+      c.appendChild(box); c.appendChild(read); c.appendChild(el('div', '', '')).appendChild(chk);
+      c.style.display = 'flex'; c.style.flexDirection = 'column'; c.style.gap = '12px';
+    }
+    else if (it.type === 'order') {
+      setScene(it.scene, it.cfg);
+      var nextI = 0, ow = el('div', 'chips');
+      shuffle(it.seq.map(function (s, i) { return { s: s, i: i }; })).forEach(function (o) {
+        var b = el('button', 'chip', o.s); b.type = 'button';
+        b.onclick = function () {
+          if (solved) return;
+          if (o.i === nextI) {
+            nextI++; b.disabled = true; b.classList.add('yes'); b.textContent = nextI + '. ' + o.s; b.style.order = nextI - 100; $('fb').hidden = true;
+            if (nextI === it.seq.length) win(it);
+          } else { misses++; fb('hint', nextI ? 'Not yet. Which one comes right after ' + it.seq[nextI - 1] + '?' : 'Not that one. ' + it.first); }
+        };
+        ow.appendChild(b);
+      });
+      c.appendChild(ow);
+    }
+    else if (it.type === 'shift' || it.type === 'tune') {
+      var isShift = it.type === 'shift';
+      if (isShift) shiftS = it.start; else tuneI = it.start;
+      setScene(it.type, it.cfg);
+      var sb = el('div', 'sliders one'), sl = el('label', '', isShift ? 'Slide wave 2' : 'Frequency'), sr = el('input'), rd = el('div', 'readout');
+      sr.type = 'range'; sr.min = 0; sr.max = isShift ? 4 : 3; sr.step = 1; sr.value = isShift ? shiftS : tuneI; sr.id = 'sl_x';
+      var names = ['0', '¼', '½', '¾', '1'];
+      var su = function () {
+        rd.innerHTML = isShift ? 'wave 2 is shifted by <b>' + names[shiftS] + ' wavelength</b>'
+          : 'speed <b>300,000,000 m/s</b>, frequency <b>' + FREQS[tuneI] + ',000,000 Hz</b>, wavelength <b>' + (300 / FREQS[tuneI]) + ' m</b>';
+      };
+      sr.oninput = function () { if (solved) { sr.value = isShift ? shiftS : tuneI; return; } if (isShift) shiftS = +sr.value; else tuneI = +sr.value; su(); };
+      su(); sl.appendChild(sr); sb.appendChild(sl);
+      var sc = el('button', 'btn', 'Check'); sc.type = 'button';
+      sc.onclick = function () {
+        if (solved) return;
+        var ok = isShift ? (it.goal === 'max' ? shiftS % 4 === 0 : shiftS === 2) : tuneI === it.target;
+        if (ok) { sc.disabled = true; win(it); } else { misses++; fb('hint', '<b>Not yet.</b> ' + it.hint); }
+      };
+      c.appendChild(sb); c.appendChild(rd); c.appendChild(el('div', '', '')).appendChild(sc);
+    }
+    else if (it.type === 'fix') {
+      setScene(it.scene, it.cfg);
+      $('prompt').textContent = 'One sentence has the mistake. Tap it.';
+      var wrap = el('div', 'opts');
+      it.lines.forEach(function (ln, i) {
+        var b = el('button', 'opt say', ln); b.type = 'button';
+        b.onclick = function () {
+          if (i === it.flaw) {
+            b.classList.add('flaw'); Array.prototype.slice.call(wrap.children).forEach(function (x) { x.disabled = true; if (x !== b) x.remove(); });
+            $('prompt').textContent = 'Now pick the fix.'; $('fb').hidden = true;
+            c.appendChild(optionButtons(it.opts, 0, function () { win(it); }));
+          } else { b.disabled = true; b.classList.add('yes'); misses++; fb('hint', 'That sentence is fine. Find the one that is wrong.'); }
+        };
+        wrap.appendChild(b);
+      });
+      c.appendChild(wrap);
+      c.style.display = 'flex'; c.style.flexDirection = 'column'; c.style.gap = '14px';
+    }
+  }
+
+  function next() {
+    if (idx < L.items.length - 1) { idx++; item(); window.scrollTo(0, 0); return; }
+    var max = L.items.length * 2, s = pts >= max * 0.85 ? 3 : pts >= max * 0.6 ? 2 : 1;
+    if (s > (best[L.key] || 0)) { best[L.key] = s; try { localStorage.setItem('lt34-scale-lab', JSON.stringify(best)); } catch (e) {} }
+    $('endStars').textContent = stars(s);
+    $('endHead').textContent = L.name + ' level: ' + pts + ' of ' + max;
+    $('endSub').textContent = s === 3 ? 'You have this one. Try the next level.' : 'Play it again and see if you can beat that.';
+    curScene = null; show('end');
+  }
+
+  $('btnNext').onclick = next;
+  $('btnHome').onclick = home;
+  $('btnLevels').onclick = home;
+  $('btnAgain').onclick = function () { startLevel(LEVELS.indexOf(L)); };
+  $('ltNum').textContent = LT.num; $('ltGame').textContent = LT.game; $('ltTitle').textContent = LT.title; $('ltCan').textContent = LT.can;
+  home(); requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
