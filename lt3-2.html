@@ -39,31 +39,31 @@ Scoring is built in: 2 points first try, 1 after one miss, 0 after that; 1 to 3 
 /* Layout: one centered column. Home = three level cards under a live wave.
    Play = moving picture on top, one short prompt, one way to answer, feedback, Next. */
 :root {
-  --bg: #EEF2EC; --surface: #FBFCF8; --ink: #1D2B28; --muted: #56696A; --line: #C9D4CD; --sage: #6B918F;
-  --tile-1: #A9C9C6; --tile-1-ink: #17302C;
-  --tile-2: #5E8C88; --tile-2-ink: #FBFCF8;
-  --tile-3: #2F564C; --tile-3-ink: #F6D98A;
-  --gold: #F0C768; --gold-ink: #3B2A05; --rust: #A34A1E;
-  --good: #DCEBD8; --good-ink: #1F4A33; --bad: #F3DDD2; --bad-ink: #7A2F10;
-  --wave-a: #2F564C; --wave-b: #B85B27;
+  --bg: #EDE6D8; --surface: #F8F3E8; --ink: #221C14; --muted: #6B6050; --line: #D7CBB6; --sage: #3E8186;
+  --tile-1: #D3C3A6; --tile-1-ink: #241C12;
+  --tile-2: #4F9FA4; --tile-2-ink: #11292B;
+  --tile-3: #B23E20; --tile-3-ink: #FFF7EF;
+  --gold: #E0AE3E; --gold-ink: #1C1710; --rust: #A83A1C;
+  --good: #D8E7DD; --good-ink: #17453A; --bad: #F3DCD1; --bad-ink: #7E2E10;
+  --wave-a: #2A6B70; --wave-b: #A83A1C;
   --font-display: "Bricolage Grotesque", "Trebuchet MS", "Segoe UI", sans-serif;
   --font-body: "Atkinson Hyperlegible", Verdana, "Segoe UI", sans-serif;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #131E1C; --surface: #1C2B28; --ink: #EAF0E8; --muted: #A3B6B2; --line: #334743; --sage: #8FB5B3;
-    --tile-1: #3E6661; --tile-1-ink: #F2F6EF; --tile-2: #55837E; --tile-2-ink: #FBFCF8; --tile-3: #7FAAA8; --tile-3-ink: #142320;
-    --gold: #F0C768; --gold-ink: #3B2A05; --rust: #E08A55;
-    --good: #21392D; --good-ink: #BFE3C7; --bad: #40261B; --bad-ink: #F2B899;
-    --wave-a: #A9C9C6; --wave-b: #E08A55; color-scheme: dark;
+    --bg: #0A0A0D; --surface: #16171C; --ink: #E7E1D5; --muted: #948E82; --line: #2C2C33; --sage: #7FC4C8;
+    --tile-1: #D3C3A6; --tile-1-ink: #241C12; --tile-2: #4F9FA4; --tile-2-ink: #11292B; --tile-3: #B23E20; --tile-3-ink: #FFF7EF;
+    --gold: #E0AE3E; --gold-ink: #1C1710; --rust: #DD7340;
+    --good: #16343A; --good-ink: #A9DDE1; --bad: #3A1F16; --bad-ink: #F0B79B;
+    --wave-a: #7FC4C8; --wave-b: #E8A24C; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #131E1C; --surface: #1C2B28; --ink: #EAF0E8; --muted: #A3B6B2; --line: #334743; --sage: #8FB5B3;
-  --tile-1: #3E6661; --tile-1-ink: #F2F6EF; --tile-2: #55837E; --tile-2-ink: #FBFCF8; --tile-3: #7FAAA8; --tile-3-ink: #142320;
-  --gold: #F0C768; --gold-ink: #3B2A05; --rust: #E08A55;
-  --good: #21392D; --good-ink: #BFE3C7; --bad: #40261B; --bad-ink: #F2B899;
-  --wave-a: #A9C9C6; --wave-b: #E08A55; color-scheme: dark;
+  --bg: #0A0A0D; --surface: #16171C; --ink: #E7E1D5; --muted: #948E82; --line: #2C2C33; --sage: #7FC4C8;
+  --tile-1: #D3C3A6; --tile-1-ink: #241C12; --tile-2: #4F9FA4; --tile-2-ink: #11292B; --tile-3: #B23E20; --tile-3-ink: #FFF7EF;
+  --gold: #E0AE3E; --gold-ink: #1C1710; --rust: #DD7340;
+  --good: #16343A; --good-ink: #A9DDE1; --bad: #3A1F16; --bad-ink: #F0B79B;
+  --wave-a: #7FC4C8; --wave-b: #E8A24C; color-scheme: dark;
 }
 * { box-sizing: border-box; }
 body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 18px; line-height: 1.4; }
