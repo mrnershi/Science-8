@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sort It: Materials Team Game</title>
+<meta name="claude:search" content="Sort It is a classroom team game for sorting materials into categories. A teacher projects one material at a time, teams decide whether it is natural or synthetic and which subcategory it belongs to, then the answer is revealed. Vocabulary spotlight cards between materials ask teams to define a term precisely before the definition, an example and a precision check are shown and points are added to a scoreboard. Large bright cards with a countdown timer, a category reference list, and team score buttons. A materials science vocabulary review game.">
+<style>
+:root{--bg:#f4f7fb;--card:#fff;--ink:#16202e;--soft:#5b6878;--line:#d9e1ec;--nat:#1f8a4c;--natbg:#e3f5ea;--syn:#6a3fc4;--synbg:#eee7fb;--go:#0b6bcb;--warn:#c8530a;--voc:#96500a;--vocbg:#fdf0d9}
+@media (prefers-color-scheme:dark){:root{--bg:#10161f;--card:#1a2330;--ink:#eef3f9;--soft:#a7b4c4;--line:#2e3a4b;--nat:#59d08a;--natbg:#143424;--syn:#b79bf5;--synbg:#2a2046;--go:#5aa9f5;--warn:#ffa25c;--voc:#ffc266;--vocbg:#3a2a10}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Trebuchet MS",Verdana,sans-serif;line-height:1.3}
+button{font:inherit;cursor:pointer;border:0;border-radius:14px;padding:.55em 1em;font-weight:700}
+button:focus-visible,input:focus-visible{outline:4px solid var(--go);outline-offset:2px}
+.wrap{max-width:1200px;margin:0 auto;padding:18px}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+#setup{text-align:center;padding-top:4vh}
+#setup h1{font-size:clamp(2.4rem,7vw,4.5rem);margin:.1em 0}
+#setup p{font-size:1.4rem;color:var(--soft);margin:.3em 0 1em}
+.count{display:flex;gap:10px;justify-content:center;margin:14px 0 20px}
+.count button{background:var(--card);color:var(--ink);border:3px solid var(--line);font-size:1.5rem;min-width:64px}
+.count button.on{background:var(--go);color:#fff;border-color:var(--go)}
+#names{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;max-width:760px;margin:0 auto 24px}
+#names input{font:inherit;font-size:1.3rem;padding:.5em .7em;border:3px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);width:100%}
+#startBtn{background:var(--nat);color:#fff;font-size:1.8rem;padding:.6em 1.6em}
+@media (prefers-color-scheme:dark){#startBtn{color:#0b1a11}}
+</style>
+<section id="setup">
+  <h1>Sort It!</h1>
+  <p>Natural or synthetic? Which kind? Say your because.</p>
+  <div style="font-size:1.3rem;font-weight:700">How many teams?</div>
+  <div class="count" id="count"></div>
+  <div id="names"></div>
+  <button id="startBtn">Start the game</button>
+</section>
+
+<style>
+#game{display:grid;grid-template-columns:1fr 300px;gap:18px;align-items:start}
+@media (max-width:860px){#game{grid-template-columns:1fr}}
+.top{display:flex;justify-content:space-between;align-items:center;font-size:1.2rem;color:var(--soft);font-weight:700;margin-bottom:8px}
+#card{background:var(--card);border:4px solid var(--line);border-radius:28px;padding:22px;text-align:center;min-height:52vh;display:flex;flex-direction:column;justify-content:center;gap:10px}
+#emoji{font-size:clamp(4rem,12vw,8rem);line-height:1}
+#name{font-size:clamp(2.4rem,7vw,5rem);font-weight:800}
+#ask{font-size:clamp(1.2rem,2.6vw,1.9rem);color:var(--soft)}
+#answer{border-radius:20px;padding:16px;font-size:clamp(1.3rem,3vw,2.1rem)}
+#answer.nat{background:var(--natbg)} #answer.syn{background:var(--synbg)}
+#answer b{display:block;font-size:1.35em}
+#answer.nat b{color:var(--nat)} #answer.syn b{color:var(--syn)}
+#answer.voc{background:var(--vocbg);text-align:left;font-size:clamp(1.15rem,2.4vw,1.7rem)} #answer.voc b{color:var(--voc)}
+#answer i{display:block;font-style:normal;margin-top:.45em}
+#answer i u{text-decoration:none;font-weight:800;color:var(--voc)}
+#card.spot{border-color:var(--voc)}
+#tag{align-self:center;background:var(--voc);color:var(--vocbg);font-weight:800;font-size:1.3rem;border-radius:999px;padding:.25em 1em;letter-spacing:.04em}
+.row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+.big{font-size:1.5rem;color:#fff;background:var(--go)}
+@media (prefers-color-scheme:dark){.big{color:#06131f}}
+.ghost{background:var(--card);color:var(--ink);border:3px solid var(--line);font-size:1.2rem}
+#timer{font-size:2.2rem;font-weight:800;min-width:2.5em;text-align:center}
+#timer.low{color:var(--warn)}
+</style>
+<section id="game" class="hide">
+  <div>
+    <div class="top"><span id="level">Warm-up</span><span id="prog"></span></div>
+    <div id="card">
+      <div id="tag" class="hide">VOCABULARY SPOTLIGHT</div>
+      <div id="emoji"></div>
+      <div id="name"></div>
+      <div id="ask"></div>
+      <div id="answer" class="hide"></div>
+    </div>
+    <div class="row">
+      <button class="ghost" id="timerBtn">Start 20 second timer</button>
+      <span id="timer"></span>
+      <button class="big" id="showBtn">Show the answer</button>
+      <button class="big hide" id="nextBtn">Next material</button>
+    </div>
+    <div class="row"><button class="ghost" id="helpBtn">Show the category list</button><button class="ghost" id="endBtn">End game</button></div>
+    <div id="help" class="hide"></div>
+  </div>
+
+<style>
+#board{background:var(--card);border:4px solid var(--line);border-radius:24px;padding:14px}
+#board h2{margin:0 0 4px;font-size:1.5rem;text-align:center}
+#board .hint{font-size:.95rem;color:var(--soft);text-align:center;margin-bottom:8px}
+.team{border-top:2px solid var(--line);padding:10px 0}
+.team .tn{font-size:1.25rem;font-weight:800;display:flex;justify-content:space-between}
+.team .sc{font-size:1.6rem}
+.team .btns{display:flex;gap:6px;margin-top:6px}
+.team button{flex:1;font-size:1.1rem;padding:.4em 0}
+.p1{background:var(--natbg);color:var(--nat)} .p2{background:var(--nat);color:#fff} .m1{background:var(--bg);color:var(--soft);flex:0 0 3em!important}
+@media (prefers-color-scheme:dark){.p2{color:#0b1a11}}
+#help{margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:1.15rem}
+#help div{border-radius:18px;padding:12px 16px}
+#help .n{background:var(--natbg)} #help .s{background:var(--synbg)}
+#help h3{margin:0 0 4px} #help .n h3{color:var(--nat)} #help .s h3{color:var(--syn)}
+#help ul{margin:0;padding-left:1.1em}
+</style>
+  <aside id="board">
+    <h2>Scoreboard</h2>
+    <div class="hint">+1 correct. +2 correct with a strong because or example.</div>
+    <div id="teams"></div>
+  </aside>
+</section>
+
+<style>
+#end{text-align:center;padding-top:6vh}
+#end h1{font-size:clamp(2.2rem,6vw,4rem);margin:.2em 0}
+#final{max-width:520px;margin:18px auto;font-size:1.6rem}
+#final div{display:flex;justify-content:space-between;background:var(--card);border:3px solid var(--line);border-radius:16px;padding:.5em 1em;margin:8px 0;font-weight:700}
+#final div.win{border-color:var(--nat);background:var(--natbg)}
+</style>
+<section id="end" class="hide">
+  <h1 id="winner"></h1>
+  <div id="final"></div>
+  <button class="big" id="againBtn">Play again</button>
+</section>
+
+</div>
+<script>
+const SUB={pb:"plant-based",ab:"animal-based",me:"a metal",rm:"rocks and minerals",ss:"sand, silt, and clay",pl:"a plastic",ce:"a ceramic",al:"an alloy"};
+const NAT=["pb","ab","me","rm","ss"];
+const M=[
+["cotton T-shirt","👕","pb","Cotton fibers grow on the cotton plant."],
+["wool sweater","🐑","ab","Wool is the hair of sheep."],
+["copper wire","🔌","me","Copper is a metal found in rock called ore."],
+["granite","🪨","rm","Granite is rock that formed inside the Earth."],
+["beach sand","🏖️","ss","Sand is tiny broken pieces of rock and shell."],
+["nylon rope","🪢","pl","Nylon is a polymer that people make from petroleum."],
+["clay brick","🧱","ce","Clay is fired at very high heat, and that changes it into a new material."],
+["steel beam","🏗️","al","Steel is iron melted and mixed with carbon."],
+["silk scarf","🧣","ab","Silk is spun by silkworm caterpillars."],
+["leather shoe","👞","ab","Leather is made from animal skin."],
+["gold ring","💍","me","Gold is a metal found in nature."],
+["straw hat","👒","pb","Straw is the dried stalks of grain plants."],
+["Styrofoam cup","🥤","pl","Styrofoam is a plastic that people make from petroleum."],
+["terracotta flower pot","🪴","ce","Terracotta is clay fired at very high heat."],
+["bronze statue","🗽","al","Bronze is copper melted and mixed with tin."],
+["marble","🏛️","rm","Marble is a rock that is cut out of the ground."],
+["rubber band","➰","pb","It is made of latex, the sap of rubber trees. Latex is also a natural polymer."],
+["polyester shirt","👚","pl","Polyester is a polymer that people make from petroleum."],
+["porcelain plate","🍽️","ce","Porcelain is fine clay fired at very high heat."],
+["brass trumpet","🎺","al","Brass is copper melted and mixed with zinc."],
+["cork","🍾","pb","Cork is the bark of the cork oak tree."],
+["aluminum can","🥫","me","Aluminum is a metal that comes from ore in the ground."],
+["wood table","🪵","pb","Wood comes from trees."],
+["PVC pipe","🔧","pl","PVC is a plastic, a polymer that people make from petroleum."]];
+const V={
+syn:["synthetic material","A material people make by changing natural raw materials into a new substance with new properties.","plastics, ceramics, alloys.","synthetic does not mean fake. It always starts from natural raw materials."],
+cer:["ceramic","A non-metallic synthetic material made by firing clay or sand at a very high temperature. Hard, heat-resistant, and brittle.","brick, porcelain, terracotta, glass.","firing is a permanent change. Fired clay cannot become soft clay again."],
+alloy:["alloy","A mixture of a metal with at least one other element, melted together to give it new properties.","bronze (copper and tin), steel (iron and carbon).","an alloy always contains a metal."],
+poly:["polymer","A very large molecule (a macromolecule) made of many repeating units, called monomers, bonded in a long chain.","natural: silk, latex. Synthetic: nylon, polyester.","all plastics are polymers, but not all polymers are plastics."]};
+const DECK=[0,1,2,3,4,"syn",5,6,"cer",7,14,"alloy",12,16,"poly",18];
+const isV=()=>typeof DECK[i]==="string";
+const $=id=>document.getElementById(id);
+let n=4,teams=[],i=0,tick=null;
+function drawCount(){$("count").innerHTML="";for(let k=2;k<=6;k++){const b=document.createElement("button");b.textContent=k;if(k===n)b.className="on";b.onclick=()=>{n=k;drawCount();};$("count").appendChild(b);}
+  const old=[...document.querySelectorAll("#names input")].map(x=>x.value);$("names").innerHTML="";
+  for(let k=0;k<n;k++){const inp=document.createElement("input");inp.value=old[k]||("Team "+(k+1));inp.maxLength=18;inp.setAttribute("aria-label","Name of team "+(k+1));$("names").appendChild(inp);}}
+function drawTeams(){$("teams").innerHTML="";teams.forEach(t=>{const d=document.createElement("div");d.className="team";
+  const tn=document.createElement("div");tn.className="tn";const a=document.createElement("span");a.textContent=t.name;const s=document.createElement("span");s.className="sc";s.textContent=t.score;tn.append(a,s);
+  const bt=document.createElement("div");bt.className="btns";[["+1",1,"p1"],["+2",2,"p2"],["−1",-1,"m1"]].forEach(([l,v,c])=>{const b=document.createElement("button");b.textContent=l;b.className=c;b.setAttribute("aria-label",l+" for "+t.name);b.onclick=()=>{t.score=Math.max(0,t.score+v);drawTeams();};bt.appendChild(b);});
+  d.append(tn,bt);$("teams").appendChild(d);});}
+function stopTimer(){clearInterval(tick);tick=null;$("timer").textContent="";$("timer").className="";}
+function show(){stopTimer();const v=isV();let last=0;for(let k=0;k<=i;k++)if(typeof DECK[k]==="number")last=DECK[k];
+  $("card").className=v?"spot":"";$("tag").classList.toggle("hide",!v);
+  if(v){$("emoji").textContent="🔦";$("name").textContent=V[DECK[i]][0];$("ask").textContent="Define it precisely. Give one example.";}
+  else{const m=M[DECK[i]];$("emoji").textContent=m[1];$("name").textContent=m[0];$("ask").textContent="Natural or synthetic? Which kind? Say your because.";}
+  $("answer").className="hide";$("ask").classList.remove("hide");
+  $("showBtn").classList.remove("hide");$("nextBtn").classList.add("hide");$("timerBtn").classList.remove("hide");
+  $("showBtn").textContent=v?"Show the definition":"Show the answer";
+  $("prog").textContent="Card "+(i+1)+" of "+DECK.length;$("level").textContent=i<6?"Round 1: Warm-up":i<12?"Round 2: Getting harder":"Round 3: Tricky ones";
+  $("nextBtn").textContent=i===DECK.length-1?"See the final scores":"Next card";}
+function line(label,text){const e=document.createElement("i");const u=document.createElement("u");u.textContent=label+" ";e.append(u,document.createTextNode(text));return e;}
+function reveal(){stopTimer();const a=$("answer");a.innerHTML="";
+  if(isV()){const t=V[DECK[i]];a.className="voc";const b=document.createElement("b");b.textContent=t[0];const p=document.createElement("span");p.textContent=t[1];a.append(b,p,line("Example:",t[2]),line("Precision check:",t[3]));}
+  else{const m=M[DECK[i]],nat=NAT.includes(m[2]);a.className=nat?"nat":"syn";
+  const b=document.createElement("b");b.textContent=(nat?"Natural: ":"Synthetic: ")+SUB[m[2]];const p=document.createElement("span");p.textContent="Because: "+m[3];a.append(b,p);}
+  $("ask").classList.add("hide");$("showBtn").classList.add("hide");$("timerBtn").classList.add("hide");$("nextBtn").classList.remove("hide");}
+function finish(){stopTimer();$("game").classList.add("hide");$("end").classList.remove("hide");const top=Math.max(...teams.map(t=>t.score));const w=teams.filter(t=>t.score===top);
+  $("winner").textContent=w.length>1?"It is a tie!":w[0].name+" wins!";$("final").innerHTML="";[...teams].sort((a,b)=>b.score-a.score).forEach(t=>{const d=document.createElement("div");if(t.score===top)d.className="win";const a=document.createElement("span");a.textContent=t.name;const s=document.createElement("span");s.textContent=t.score;d.append(a,s);$("final").appendChild(d);});}
+$("startBtn").onclick=()=>{teams=[...document.querySelectorAll("#names input")].map((x,k)=>({name:x.value.trim()||("Team "+(k+1)),score:0}));i=0;$("setup").classList.add("hide");$("game").classList.remove("hide");drawTeams();show();};
+$("showBtn").onclick=reveal;
+$("nextBtn").onclick=()=>{if(i===DECK.length-1)finish();else{i++;show();}};
+$("endBtn").onclick=finish;
+$("againBtn").onclick=()=>{$("end").classList.add("hide");$("setup").classList.remove("hide");};
+$("timerBtn").onclick=()=>{stopTimer();let s=20;$("timer").textContent=s;tick=setInterval(()=>{s--;$("timer").textContent=s>0?s:"Time!";$("timer").className=s<=5?"low":"";if(s<=0){clearInterval(tick);tick=null;}},1000);};
+$("helpBtn").onclick=()=>{const h=$("help");h.classList.toggle("hide");$("helpBtn").textContent=h.classList.contains("hide")?"Show the category list":"Hide the category list";};
+$("help").innerHTML='<div class="n"><h3>Natural: found in nature</h3><ul><li>plant-based</li><li>animal-based</li><li>metals</li><li>rocks and minerals</li><li>sand, silt, and clay</li></ul></div><div class="s"><h3>Synthetic: made by people</h3><ul><li>plastics: polymers made from petroleum</li><li>ceramics: clay or sand fired at very high heat</li><li>alloys: metals melted and mixed</li></ul></div>';
+document.addEventListener("keydown",e=>{if($("game").classList.contains("hide")||e.target.tagName==="INPUT")return;if(e.key==="ArrowRight"||e.key===" "){e.preventDefault();if($("nextBtn").classList.contains("hide"))reveal();else $("nextBtn").click();}});
+drawCount();
+</script>
+</body>
+</html>
