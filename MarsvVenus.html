@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mission: Mars or Venus?</title>
+<meta name="claude:search" content="An exploration game for middle school science about settling Mars or Venus. Players drive a rover across Mars through a full day and fly an airship down through the clouds of Venus, logging temperature and pressure readings, scanning research sites for data cards, and then building a Claim, Evidence, Reasoning (CER) mission report from two pieces of evidence. Dark mission-control look with animated planet scenes, a logbook, live graphs, points and ranks.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Chakra+Petch:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a classroom game, bright and quick, but the science stays exact
+   IDEA a mission-control console with a live window onto each planet and a field logbook beside it
+   PICTURE the game window: a rover crossing Mars through a full sol, then an airship diving through Venus's clouds
+   COLOUR fixed night palette: deep violet space, Mars rust, Venus gold, Earth blue; C/E/R each keep one colour
+   TYPE Chakra Petch for console headings, Atkinson Hyperlegible for every sentence students read
+   LAYOUT HUD bar, step strip, then the game window with readouts above and logbook below; one column on phones */
+:root{color-scheme:dark;--bg:#15102a;--panel:#221a40;--panel2:#2c2352;--line:#43396e;--ink:#f6f1e7;--mute:#c3b9da;--mars:#ec6a3f;--venus:#f2d27c;--earth:#62b6f2;--rsn:#c9a8ff;--ok:#8fe6c6;--bad:#ff7d8a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:17px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip;background:radial-gradient(1200px 500px at 80% -10%,#33245c 0,transparent 60%),var(--bg)}
+h1,h2,h3,.hud b,.btn,.tag{font-family:"Chakra Petch","Atkinson Hyperlegible",sans-serif}
+.hud{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;padding:14px max(4vw,16px);border-bottom:1px solid var(--line);background:#120d24}
+.hud h1{margin:0;font-size:clamp(22px,3.4vw,30px);line-height:1.05;letter-spacing:-.01em}
+.hud h1 span{color:var(--mars)}.hud h1 em{font-style:normal;color:var(--venus)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:15px;white-space:nowrap}
+.chip b{font-size:18px}
+.chip.hot{border-color:var(--venus);box-shadow:0 0 0 2px #f2d27c33}
+.map{position:relative;height:clamp(150px,22vw,210px);border-bottom:1px solid var(--line)}
+.map svg{position:absolute;inset:0;width:100%;height:100%}
+.legs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;max-width:860px;margin:10px auto 0;padding:0 16px;font-size:13px;color:var(--mute);text-align:center}
+.legs .on{color:var(--ink);font-weight:700}
+main{max-width:860px;margin:0 auto;padding:22px 16px 60px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:clamp(18px,3.5vw,32px)}
+h2{font-size:clamp(26px,4vw,36px);line-height:1.08;margin:0 0 6px}
+h3{font-size:20px;margin:18px 0 8px}
+.kick{color:var(--venus);font-weight:700;margin:0 0 4px;font-size:15px}
+.mute{color:var(--mute)}
+p{margin:.4em 0 .8em}
+.cer{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.cer div{border-radius:12px;padding:12px 14px;background:var(--panel2);border-top:4px solid}
+.cer .c{border-color:var(--venus)}.cer .e{border-color:var(--earth)}.cer .r{border-color:var(--rsn)}
+.cer b{display:block;font-family:"Chakra Petch",sans-serif;font-size:18px}
+.card{font-size:clamp(19px,2.6vw,23px);line-height:1.4;background:var(--panel2);border-radius:14px;padding:22px;margin:12px 0 16px;border:1px solid var(--line)}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.btn{appearance:none;border:2px solid var(--line);background:var(--panel2);color:var(--ink);font-size:18px;font-weight:700;border-radius:12px;min-height:48px;padding:10px 18px;cursor:pointer;transition:transform .08s,border-color .15s}
+.btn:hover{border-color:var(--mute)}.btn:active{transform:translateY(1px)}
+.btn:focus-visible,.opt:focus-visible,td button:focus-visible,input:focus-visible{outline:3px solid var(--earth);outline-offset:2px}
+.btn.go{background:var(--mars);border-color:var(--mars);color:#1a0d08}
+.btn.go:hover{border-color:var(--venus)}
+.btn[disabled]{opacity:.45;cursor:default}
+.big3 .btn{flex:1 1 140px;font-size:22px;min-height:64px}
+.big3 .c{border-color:var(--venus)}.big3 .e{border-color:var(--earth)}.big3 .r{border-color:var(--rsn)}
+.fb{border-radius:12px;padding:14px 16px;margin:14px 0;border-left:5px solid}
+.fb.good{background:#173a35;border-color:var(--ok)}.fb.bad{background:#3d1b2a;border-color:var(--bad)}.fb.info{background:#262052;border-color:var(--rsn)}
+.fb b{font-family:"Chakra Petch",sans-serif}
+.opts{display:grid;gap:10px;margin:12px 0}
+.opt{text-align:left;font:inherit;font-size:17px;color:var(--ink);background:var(--panel2);border:2px solid var(--line);border-radius:12px;padding:14px 16px;cursor:pointer;min-height:48px}
+.opt:hover{border-color:var(--mute)}
+.opt.pick{border-color:var(--venus);background:#3a3050}
+.opt.right{border-color:var(--ok);background:#173a35}
+.opt.wrong{border-color:var(--bad);background:#3d1b2a;opacity:.85;cursor:default}
+.opt small{display:block;margin-top:6px;color:var(--mute);font-size:15px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:16px;margin:10px 0}
+th,td{border-bottom:1px solid var(--line);padding:4px;text-align:right}
+th:first-child,td:first-child{text-align:left}
+thead th{font-family:"Chakra Petch",sans-serif;font-size:17px;padding:8px 6px}
+thead .m{color:var(--mars)}thead .v{color:var(--venus)}thead .ea{color:var(--earth)}
+td button{width:100%;min-height:44px;font:inherit;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink);background:transparent;border:2px solid transparent;border-radius:8px;cursor:pointer;text-align:right;padding:6px 8px}
+td button:hover{border-color:var(--line)}
+td button.sel{background:#3a3050;border-color:var(--venus)}
+td button.hit{background:#173a35;border-color:var(--ok)}
+td button.miss{background:#3d1b2a;border-color:var(--bad)}
+td button.need{border-color:var(--ok);border-style:dashed}
+.claimbox{border-left:5px solid var(--venus);background:var(--panel2);padding:12px 16px;border-radius:10px;font-size:19px;margin:10px 0}
+.evbox{border-left:5px solid var(--earth);background:var(--panel2);padding:12px 16px;border-radius:10px;margin:10px 0}
+.part{border-radius:12px;padding:12px 16px;margin:8px 0;background:var(--panel2);border-left:5px solid}
+.part.c{border-color:var(--venus)}.part.e{border-color:var(--earth)}.part.r{border-color:var(--rsn)}
+.part .tag{font-weight:700;margin-right:6px}
+.planets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
+.planet{font:inherit;color:var(--ink);border-radius:16px;padding:18px;border:2px solid var(--line);background:var(--panel2);cursor:pointer;text-align:left;min-height:120px}
+.planet h3{margin:6px 0 4px;font-size:26px}
+.planet.m h3{color:var(--mars)}.planet.v h3{color:var(--venus)}
+.planet:hover{border-color:var(--mute)}
+.ball{width:54px;height:54px;border-radius:50%}
+.ball.m{background:radial-gradient(circle at 35% 35%,#ffa47a,#c8461f 60%,#7a2410)}
+.ball.v{background:radial-gradient(circle at 35% 35%,#fff1c2,#e9bf5c 60%,#9b7424)}
+.rank{font-family:"Chakra Petch",sans-serif;font-size:clamp(34px,6vw,54px);line-height:1.05;color:var(--venus);margin:6px 0}
+.score{font-size:clamp(44px,8vw,72px);font-family:"Chakra Petch",sans-serif;line-height:1}
+.bar{height:12px;border-radius:99px;background:var(--panel2);overflow:hidden;margin:10px 0 4px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--mars),var(--venus))}
+input[type=text]{font:inherit;font-size:17px;color:var(--ink);background:var(--panel2);border:2px solid var(--line);border-radius:10px;padding:10px 12px;min-height:48px;width:min(100%,320px)}
+.src{font-size:13px;color:var(--mute);margin-top:6px}
+.pop{animation:pop .35s ease-out}
+@keyframes pop{0%{transform:scale(.97);opacity:.4}100%{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.pop{animation:none}#ship{transition:none}}
+@media(max-width:600px){.cer{grid-template-columns:1fr}.planets{grid-template-columns:1fr}.legs{font-size:12px}table{font-size:14px}td button{padding:6px 4px}th,td{padding:2px}.hud{padding:10px 16px}}
+
+.steps{display:flex;gap:6px 18px;flex-wrap:wrap;justify-content:center;max-width:960px;margin:12px auto 0;padding:0 16px;font-size:14px;color:var(--mute)}
+.steps .on{color:var(--ink);font-weight:700}
+main{max-width:960px}
+.read{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:8px;margin:10px 0}
+.read div{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:14px;color:var(--mute)}
+.read b{display:block;font-family:"Chakra Petch",sans-serif;font-size:22px;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+.read .warn b{color:var(--bad)}
+.view{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#000}
+.view canvas{display:block;width:100%;aspect-ratio:16/8;max-height:430px;min-height:230px}
+#toast{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:#120d24ee;border:1px solid var(--venus);border-radius:10px;padding:8px 14px;font-size:15px;max-width:92%;text-align:center;display:none}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;align-items:center}
+.ctl .btn{min-width:52px;touch-action:none;user-select:none}
+.ctl .sp{flex:1}
+.two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px;margin-top:8px}
+.box{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.box h3{margin:0 0 6px}
+.box svg{width:100%;height:auto;display:block;margin-top:6px}
+.todo{list-style:none;padding:0;margin:0}
+.todo li{padding:5px 0 5px 28px;position:relative}
+.todo li::before{content:"";position:absolute;left:2px;top:9px;width:14px;height:14px;border:2px solid var(--mute);border-radius:4px}
+.todo li.ok::before{background:var(--ok);border-color:var(--ok)}
+.todo li.ok{color:var(--ok)}
+.keys{font-size:14px;color:var(--mute);margin:4px 0 0}
+kbd{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:5px;padding:1px 6px;background:var(--panel2);color:var(--ink)}
+.dcard{border:2px solid var(--earth);border-radius:14px;padding:14px 16px;background:var(--panel2);margin:10px 0}
+.dcard td{padding:8px 6px}.dcard td:last-child{font-weight:700}
+.q{font-size:19px;margin:6px 0 10px}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+
+.steps{display:flex;gap:6px 18px;flex-wrap:wrap;justify-content:center;max-width:960px;margin:12px auto 0;padding:0 16px;font-size:14px;color:var(--mute)}
+.steps .on{color:var(--ink);font-weight:700}
+main{max-width:960px}
+.read{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:8px;margin:10px 0}
+.read div{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:14px;color:var(--mute)}
+.read b{display:block;font-family:"Chakra Petch",sans-serif;font-size:22px;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+.read .warn b{color:var(--bad)}
+.view{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#000}
+.view canvas{display:block;width:100%;aspect-ratio:16/7.2;max-height:400px;min-height:230px}
+.play h2{font-size:clamp(20px,2.6vw,24px);margin:0}
+.play{padding-top:16px}
+.play .read{margin:8px 0}.play .read div{padding:5px 12px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}.play .read b{font-size:19px}
+#toast{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:#120d24ee;border:1px solid var(--venus);border-radius:10px;padding:8px 14px;font-size:15px;max-width:92%;text-align:center;display:none}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;align-items:center}
+.ctl .btn{min-width:52px;touch-action:none;user-select:none}
+.ctl .sp{flex:1}
+.two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px;margin-top:8px}
+.box{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.box h3{margin:0 0 6px}
+.box svg{width:100%;height:auto;display:block;margin-top:6px}
+.todo{list-style:none;padding:0;margin:0}
+.todo li{padding:5px 0 5px 28px;position:relative}
+.todo li::before{content:"";position:absolute;left:2px;top:9px;width:14px;height:14px;border:2px solid var(--mute);border-radius:4px}
+.todo li.ok::before{background:var(--ok);border-color:var(--ok)}
+.todo li.ok{color:var(--ok)}
+.keys{font-size:14px;color:var(--mute);margin:4px 0 0}
+kbd{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:5px;padding:1px 6px;background:var(--panel2);color:var(--ink)}
+.dcard{border:2px solid var(--earth);border-radius:14px;padding:14px 16px;background:var(--panel2);margin:10px 0}
+.dcard td{padding:8px 6px}.dcard td:last-child{font-weight:700}
+.q{font-size:19px;margin:6px 0 10px}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+
+.steps{display:flex;gap:6px 18px;flex-wrap:wrap;justify-content:center;max-width:960px;margin:12px auto 0;padding:0 16px;font-size:14px;color:var(--mute)}
+.steps .on{color:var(--ink);font-weight:700}
+main{max-width:960px}
+.read{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:8px;margin:10px 0}
+.read div{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:14px;color:var(--mute)}
+.read b{display:block;font-family:"Chakra Petch",sans-serif;font-size:22px;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+.read .warn b{color:var(--bad)}
+.view{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#000}
+.view canvas{display:block;width:100%;aspect-ratio:16/7.2;max-height:400px;min-height:230px}
+.play h2{font-size:clamp(20px,2.6vw,24px);margin:0}
+.play{padding-top:16px}
+.play .read{margin:8px 0}.play .read div{padding:5px 12px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}.play .read b{font-size:19px}
+#toast{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:#120d24ee;border:1px solid var(--venus);border-radius:10px;padding:8px 14px;font-size:15px;max-width:92%;text-align:center;display:none}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;align-items:center}
+.ctl .btn{min-width:52px;touch-action:none;user-select:none}
+.ctl .sp{flex:1}
+.two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px;margin-top:8px}
+.box{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.box h3{margin:0 0 6px}
+.box svg{width:100%;height:auto;display:block;margin-top:6px}
+.todo{list-style:none;padding:0;margin:0}
+.todo li{padding:5px 0 5px 28px;position:relative}
+.todo li::before{content:"";position:absolute;left:2px;top:9px;width:14px;height:14px;border:2px solid var(--mute);border-radius:4px}
+.todo li.ok::before{background:var(--ok);border-color:var(--ok)}
+.todo li.ok{color:var(--ok)}
+.keys{font-size:14px;color:var(--mute);margin:4px 0 0}
+kbd{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:5px;padding:1px 6px;background:var(--panel2);color:var(--ink)}
+.dcard{border:2px solid var(--earth);border-radius:14px;padding:14px 16px;background:var(--panel2);margin:10px 0}
+.dcard td{padding:8px 6px}.dcard td:last-child{font-weight:700}
+.q{font-size:19px;margin:6px 0 10px}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+
+.steps{display:flex;gap:6px 18px;flex-wrap:wrap;justify-content:center;max-width:960px;margin:12px auto 0;padding:0 16px;font-size:14px;color:var(--mute)}
+.steps .on{color:var(--ink);font-weight:700}
+main{max-width:960px}
+.read{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:8px;margin:10px 0}
+.read div{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:14px;color:var(--mute)}
+.read b{display:block;font-family:"Chakra Petch",sans-serif;font-size:22px;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+.read .warn b{color:var(--bad)}
+.view{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#000}
+.view canvas{display:block;width:100%;aspect-ratio:16/7.2;max-height:400px;min-height:230px}
+.play h2{font-size:clamp(20px,2.6vw,24px);margin:0}
+.play{padding-top:16px}
+.play .read{margin:8px 0}.play .read div{padding:5px 12px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}.play .read b{font-size:19px}
+#toast{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:#120d24ee;border:1px solid var(--venus);border-radius:10px;padding:8px 14px;font-size:15px;max-width:92%;text-align:center;display:none}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;align-items:center}
+.ctl .btn{min-width:52px;touch-action:none;user-select:none}
+.ctl .sp{flex:1}
+.two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px;margin-top:8px}
+.box{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.box h3{margin:0 0 6px}
+.box svg{width:100%;height:auto;display:block;margin-top:6px}
+.todo{list-style:none;padding:0;margin:0}
+.todo li{padding:5px 0 5px 28px;position:relative}
+.todo li::before{content:"";position:absolute;left:2px;top:9px;width:14px;height:14px;border:2px solid var(--mute);border-radius:4px}
+.todo li.ok::before{background:var(--ok);border-color:var(--ok)}
+.todo li.ok{color:var(--ok)}
+.keys{font-size:14px;color:var(--mute);margin:4px 0 0}
+kbd{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:5px;padding:1px 6px;background:var(--panel2);color:var(--ink)}
+.dcard{border:2px solid var(--earth);border-radius:14px;padding:14px 16px;background:var(--panel2);margin:10px 0}
+.dcard td{padding:8px 6px}.dcard td:last-child{font-weight:700}
+.q{font-size:19px;margin:6px 0 10px}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+
+.steps{display:flex;gap:6px 18px;flex-wrap:wrap;justify-content:center;max-width:960px;margin:12px auto 0;padding:0 16px;font-size:14px;color:var(--mute)}
+.steps .on{color:var(--ink);font-weight:700}
+main{max-width:960px}
+.read{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:8px;margin:10px 0}
+.read div{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:14px;color:var(--mute)}
+.read b{display:block;font-family:"Chakra Petch",sans-serif;font-size:22px;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+.read .warn b{color:var(--bad)}
+.view{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#000}
+.view canvas{display:block;width:100%;aspect-ratio:16/7.2;max-height:400px;min-height:230px}
+.play h2{font-size:clamp(20px,2.6vw,24px);margin:0}
+.play{padding-top:16px}
+.play .read{margin:8px 0}.play .read div{padding:5px 12px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}.play .read b{font-size:19px}
+#toast{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:#120d24ee;border:1px solid var(--venus);border-radius:10px;padding:8px 14px;font-size:15px;max-width:92%;text-align:center;display:none}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;align-items:center}
+.ctl .btn{min-width:52px;touch-action:none;user-select:none}
+.ctl .sp{flex:1}
+.two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px;margin-top:8px}
+.box{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.box h3{margin:0 0 6px}
+.box svg{width:100%;height:auto;display:block;margin-top:6px}
+.todo{list-style:none;padding:0;margin:0}
+.todo li{padding:5px 0 5px 28px;position:relative}
+.todo li::before{content:"";position:absolute;left:2px;top:9px;width:14px;height:14px;border:2px solid var(--mute);border-radius:4px}
+.todo li.ok::before{background:var(--ok);border-color:var(--ok)}
+.todo li.ok{color:var(--ok)}
+.keys{font-size:14px;color:var(--mute);margin:4px 0 0}
+kbd{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:5px;padding:1px 6px;background:var(--panel2);color:var(--ink)}
+.dcard{border:2px solid var(--earth);border-radius:14px;padding:14px 16px;background:var(--panel2);margin:10px 0}
+.dcard td{padding:8px 6px}.dcard td:last-child{font-weight:700}
+.q{font-size:19px;margin:6px 0 10px}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+
+.steps{display:flex;gap:6px 18px;flex-wrap:wrap;justify-content:center;max-width:960px;margin:12px auto 0;padding:0 16px;font-size:14px;color:var(--mute)}
+.steps .on{color:var(--ink);font-weight:700}
+main{max-width:960px}
+.read{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:8px;margin:10px 0}
+.read div{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:14px;color:var(--mute)}
+.read b{display:block;font-family:"Chakra Petch",sans-serif;font-size:22px;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+.read .warn b{color:var(--bad)}
+.view{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#000}
+.view canvas{display:block;width:100%;aspect-ratio:16/7.2;max-height:400px;min-height:230px}
+.play h2{font-size:clamp(20px,2.6vw,24px);margin:0}
+.play{padding-top:16px}
+.play .read{margin:8px 0}.play .read div{padding:5px 12px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}.play .read b{font-size:19px}
+#toast{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:#120d24ee;border:1px solid var(--venus);border-radius:10px;padding:8px 14px;font-size:15px;max-width:92%;text-align:center;display:none}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;align-items:center}
+.ctl .btn{min-width:52px;touch-action:none;user-select:none}
+.ctl .sp{flex:1}
+.two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px;margin-top:8px}
+.box{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.box h3{margin:0 0 6px}
+.box svg{width:100%;height:auto;display:block;margin-top:6px}
+.todo{list-style:none;padding:0;margin:0}
+.todo li{padding:5px 0 5px 28px;position:relative}
+.todo li::before{content:"";position:absolute;left:2px;top:9px;width:14px;height:14px;border:2px solid var(--mute);border-radius:4px}
+.todo li.ok::before{background:var(--ok);border-color:var(--ok)}
+.todo li.ok{color:var(--ok)}
+.keys{font-size:14px;color:var(--mute);margin:4px 0 0}
+kbd{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:5px;padding:1px 6px;background:var(--panel2);color:var(--ink)}
+.dcard{border:2px solid var(--earth);border-radius:14px;padding:14px 16px;background:var(--panel2);margin:10px 0}
+.dcard td{padding:8px 6px}.dcard td:last-child{font-weight:700}
+.q{font-size:19px;margin:6px 0 10px}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+
+.steps{display:flex;gap:6px 18px;flex-wrap:wrap;justify-content:center;max-width:960px;margin:12px auto 0;padding:0 16px;font-size:14px;color:var(--mute)}
+.steps .on{color:var(--ink);font-weight:700}
+main{max-width:960px}
+.read{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:8px;margin:10px 0}
+.read div{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:14px;color:var(--mute)}
+.read b{display:block;font-family:"Chakra Petch",sans-serif;font-size:22px;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+.read .warn b{color:var(--bad)}
+.view{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#000}
+.view canvas{display:block;width:100%;aspect-ratio:16/7.2;max-height:400px;min-height:230px}
+.play h2{font-size:clamp(20px,2.6vw,24px);margin:0}
+.play{padding-top:16px}
+.play .read{margin:8px 0}.play .read div{padding:5px 12px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}.play .read b{font-size:19px}
+#toast{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:#120d24ee;border:1px solid var(--venus);border-radius:10px;padding:8px 14px;font-size:15px;max-width:92%;text-align:center;display:none}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;align-items:center}
+.ctl .btn{min-width:52px;touch-action:none;user-select:none}
+.ctl .sp{flex:1}
+.two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px;margin-top:8px}
+.box{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.box h3{margin:0 0 6px}
+.box svg{width:100%;height:auto;display:block;margin-top:6px}
+.todo{list-style:none;padding:0;margin:0}
+.todo li{padding:5px 0 5px 28px;position:relative}
+.todo li::before{content:"";position:absolute;left:2px;top:9px;width:14px;height:14px;border:2px solid var(--mute);border-radius:4px}
+.todo li.ok::before{background:var(--ok);border-color:var(--ok)}
+.todo li.ok{color:var(--ok)}
+.keys{font-size:14px;color:var(--mute);margin:4px 0 0}
+kbd{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:5px;padding:1px 6px;background:var(--panel2);color:var(--ink)}
+.dcard{border:2px solid var(--earth);border-radius:14px;padding:14px 16px;background:var(--panel2);margin:10px 0}
+.dcard td{padding:8px 6px}.dcard td:last-child{font-weight:700}
+.q{font-size:19px;margin:6px 0 10px}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+
+.steps{display:flex;gap:6px 18px;flex-wrap:wrap;justify-content:center;max-width:960px;margin:12px auto 0;padding:0 16px;font-size:14px;color:var(--mute)}
+.steps .on{color:var(--ink);font-weight:700}
+main{max-width:960px}
+.read{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:8px;margin:10px 0}
+.read div{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:14px;color:var(--mute)}
+.read b{display:block;font-family:"Chakra Petch",sans-serif;font-size:22px;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+.read .warn b{color:var(--bad)}
+.view{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#000}
+.view canvas{display:block;width:100%;aspect-ratio:16/7.2;max-height:400px;min-height:230px}
+.play h2{font-size:clamp(20px,2.6vw,24px);margin:0}
+.play{padding-top:16px}
+.play .read{margin:8px 0}.play .read div{padding:5px 12px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}.play .read b{font-size:19px}
+#toast{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:#120d24ee;border:1px solid var(--venus);border-radius:10px;padding:8px 14px;font-size:15px;max-width:92%;text-align:center;display:none}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;align-items:center}
+.ctl .btn{min-width:52px;touch-action:none;user-select:none}
+.ctl .sp{flex:1}
+.two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px;margin-top:8px}
+.box{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.box h3{margin:0 0 6px}
+.box svg{width:100%;height:auto;display:block;margin-top:6px}
+.todo{list-style:none;padding:0;margin:0}
+.todo li{padding:5px 0 5px 28px;position:relative}
+.todo li::before{content:"";position:absolute;left:2px;top:9px;width:14px;height:14px;border:2px solid var(--mute);border-radius:4px}
+.todo li.ok::before{background:var(--ok);border-color:var(--ok)}
+.todo li.ok{color:var(--ok)}
+.keys{font-size:14px;color:var(--mute);margin:4px 0 0}
+kbd{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:5px;padding:1px 6px;background:var(--panel2);color:var(--ink)}
+.dcard{border:2px solid var(--earth);border-radius:14px;padding:14px 16px;background:var(--panel2);margin:10px 0}
+.dcard td{padding:8px 6px}.dcard td:last-child{font-weight:700}
+.q{font-size:19px;margin:6px 0 10px}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="hud">
+  <h1>Mission: <span>Mars</span> or <em>Venus</em>?</h1>
+  <div class="chips"><div class="chip">Score <b id="sc">0</b></div><div class="chip">Data cards <b id="dc">0</b></div></div>
+</header>
+<div class="steps" id="steps"></div>
+<main id="app"></main>
+<script>
+{
+const STEPS=["Briefing","Explore Mars","Explore Venus","Evidence check","Mission report"];
+const SOL=24.66,WW=5200;
+const MT=[[0,-70],[3,-76],[6,-80],[8,-62],[10,-44],[12,-26],[14,-8],[16,-26],[18,-44],[20,-62],[22,-66],[SOL,-70]];
+const VT=[[0,464],[10,385],[20,306],[30,222],[40,143],[50,75],[55,27],[60,-10],[70,-43]];
+const VP=[[0,92],[10,47.4],[20,22.5],[30,9.85],[40,3.5],[50,1.07],[55,0.53],[60,0.24],[70,0.037]];
+const SITES={m:[
+{id:"ice",x:1300,name:"Ice drill",rows:[["Soil, 0 to 5 cm deep","dry dust and sand"],["At 5 cm deep","solid water ice"]],src:"Based on NASA's Phoenix lander, 2008.",note:"Settlers could melt buried ice for drinking water and split it to make oxygen, so ice near the surface makes a base easier to supply.",ans:"r",why:"It explains WHY the ice matters, using a science idea. It has no measurements of its own."},
+{id:"rad",x:2700,name:"Radiation detector",rows:[["Radiation on Mars's surface","like 7 chest X-rays every day"],["Radiation on Earth, average","like 1 chest X-ray every 14 days"],["Mars compared to Earth","about 100 times more (7 × 14 = 98)"]],src:"Based on NASA's Curiosity rover (RAD instrument).",note:"A person on Mars's surface gets the radiation of about 7 chest X-rays every day, about 100 times more than on Earth.",ans:"e",why:"Measured numbers with units and a comparison. It doesn't take a side or explain anything."},
+{id:"drop",x:4100,name:"Drop test",rows:[["Drop height","2 m"],["Fall time on Mars","1.04 s"],["Fall time on Earth","0.64 s"],["Surface gravity","Mars 3.7 m/s², Earth 9.8 m/s²"]],src:"Calculated from NASA's Mars fact sheet.",note:"Low gravity is the biggest problem settlers on Mars would face.",ans:"c",why:"It takes a position someone could argue against. There's no data and no science rule in it."}],
+v:[
+{id:"grav",alt:64,name:"Gravity sensor",rows:[["Gravity at this altitude","8.7 m/s²"],["Earth's surface gravity","9.8 m/s²"],["Venus ÷ Earth","about 89%"]],src:"Calculated from NASA's Venus fact sheet.",note:"Bones and muscles weaken when gravity is low, so gravity near Earth's would help settlers stay healthy for years.",ans:"r",why:"It explains WHY the gravity number matters for a human body. That's the science link."},
+{id:"cloud",alt:58,name:"Cloud sampler",rows:[["Cloud droplets","sulfuric acid, about 80% acid"],["Cloud layer","about 48 to 70 km up"]],src:"Based on Pioneer Venus and Venera probe data.",note:"The cloud droplets here are about 80% sulfuric acid, and the cloud layer runs from about 48 to 70 km.",ans:"e",why:"Measurements with units. Careful: this card helps Team Mars."},
+{id:"lift",alt:51,name:"Lift test",rows:[["Mass of a 1 m³ balloon of breathable air","1.0 kg"],["Mass of the same amount of Venus's air at 50 km","1.5 kg"],["Difference","breathable air is 0.5 kg lighter, so it floats"]],src:"Based on Landis, NASA Glenn, 2003.",note:"A floating city is possible on Venus.",ans:"c",why:"It answers a question and takes a side. The numbers on the card are the evidence; this sentence is the claim."},
+{id:"wreck",alt:0,name:"Venera 13 wreck",bonus:1,rows:[["Lander","Venera 13 (1982)"],["Survived on the surface","127 minutes"],["Surface conditions","464 °C, 92 atm"]],src:"Soviet Venera program records.",note:"Extreme heat and pressure break down electronics and metal seals, which is why landers fail within hours.",ans:"r",why:"It gives the mechanism behind the 127 minutes. The number itself is the evidence."}]};
+const REP={
+m:{name:"Mars",log:"Sol Log",steps:[
+{t:"Claim",h:"Pick the claim that answers the whole question",max:15,o:[
+["Mars gives humans the better chance at a lasting settlement, because its surface is harsh but within what equipment can handle.",15,"Answers the question, picks a side, and could be tested."],
+["Mars could work for a settlement in some ways and not in others, depending on what settlers bring and where they decide to land.",5,"Too vague. It never answers \"which planet?\""],
+["Mars is the most exciting planet to explore and has the best scenery, so it is the planet I would choose to live on myself.",0,"That's an opinion, not a scientific claim."]]},
+{t:"Evidence 1",h:"Pick the strongest evidence from the Sol Log",max:20,o:[
+["According to the Sol Log, the temperature rose from −80 °C at 6:00 to −8 °C at 14:00, about 9 °C every hour (72 ÷ 8 = 9), then fell again until night.",20,"Level 4. Names the source, tells the whole story of the graph in pieces, and shows the math with units."],
+["According to the Sol Log, the warmest reading of the whole sol was −8 °C at 14:00, which is still below 0 °C, the freezing point of water on Earth.",12,"Level 3. One number from a graph with sections. The rise and the fall stay invisible."],
+["According to the Sol Log, the temperature climbed all through the morning, peaked in the afternoon, and then dropped again at night, like a day on Earth.",6,"Level 2. Names the source and the shape, but has no numbers or units."],
+["Mars was extremely cold the whole time I was driving, much colder than anywhere on Earth, and the temperature kept changing during the day and night.",0,"Level 1. Vague: no source, no numbers, no units."]]},
+{t:"Evidence 2",h:"Pick a second piece of evidence from a site card",max:15,o:[
+["According to the Ice Drill card, solid water ice sat only 5 cm below the dry soil, shallow enough for a small scoop to reach.",15,"Names its source, has a number with a unit, and supports your claim."],
+["According to the Radiation card, Mars's surface gets radiation like 7 chest X-rays a day, about 100 times Earth's (7 × 14 = 98).",0,"Well written, but it helps the OTHER side. Expect Team Venus to use it, and plan your answer."],
+["According to the Drop Test card, a rock took 1.04 s to fall 2 m on Mars, because gravity is only 3.7 m/s², 38% of Earth's.",0,"Well written, but it helps the OTHER side. Low gravity weakens bones and muscles."]]},
+{t:"Merge",h:"Pick the sentence that merges your two pieces",max:20,o:[
+["Together they show Mars offers both things a base needs at once: cold that never passes what heaters can handle, and water within reach.",20,"A real merge: it says what the two pieces show together that neither shows alone."],
+["The Sol Log shows the temperature over one sol, and the Ice Drill card shows where the ice is. These are two pieces of evidence about Mars.",8,"That sets the pieces side by side. Merging means saying what they show together."],
+["Both pieces of evidence have numbers with units and come from real NASA missions, so together they prove Mars is the best planet to settle.",0,"Good evidence doesn't prove a claim just by being good. Say what the two pieces show together."]]},
+{t:"Reasoning",h:"Pick the reasoning that explains the mechanism",max:30,o:[
+["Machines fail when heat and pressure pass what their materials can take, but cold only needs added energy to fix. Water is heavy to ship, so melting local ice supplies both water and oxygen.",30,"Explains the mechanism behind both pieces of evidence and never repeats a number."],
+["The temperature rose 9 °C every hour up to −8 °C and the ice was only 5 cm under the soil, so Mars has the temperature and the water that a settlement would need to last a long time.",10,"That repeats your numbers. Reasoning explains WHY the evidence supports the claim."],
+["Mars gives settlers the better chance because its conditions are easier to live with than the conditions on Venus, which is what makes Mars the better choice for a settlement that lasts.",5,"That's the claim again in different words. Where's the science?"]]}],
+tip:"Team Venus will bring up radiation (about 100 times Earth's) and low gravity (38% of Earth's). Plan your answer now."},
+v:{name:"Venus",log:"Descent Log",steps:[
+{t:"Claim",h:"Pick the claim that answers the whole question",max:15,o:[
+["Floating cities in Venus's clouds give humans the better chance at a lasting settlement, because one layer of its air is close to Earth's.",15,"Answers the question, picks a side, and could be tested."],
+["Venus might work for a settlement someday if scientists and engineers can figure out all of the hard parts before anyone tries to go.",5,"Too vague. It never answers \"which planet?\""],
+["Venus is the brightest and most beautiful planet in our night sky and it comes closest to Earth, so it is the planet I would choose.",0,"That's an opinion, not a scientific claim."]]},
+{t:"Evidence 1",h:"Pick the strongest evidence from the Descent Log",max:20,o:[
+["According to the Descent Log, temperature fell from 464 °C at 0 km to 75 °C at 50 km, about 7.8 °C per km (389 ÷ 50), while pressure fell from 92 atm to about 1 atm.",20,"Level 4. Names the source, tells the whole story of the graph, and shows the math with units."],
+["According to the Descent Log, the air pressure at 50 km above the surface was about 1 atm, which is the same as the air pressure at sea level here on Earth.",12,"Level 3. One number from a whole graph. How conditions change with altitude stays invisible."],
+["According to the Descent Log, both the temperature and the pressure got lower and lower as the airship climbed higher and higher above the surface of Venus.",6,"Level 2. Names the source and the shape, but has no numbers or units."],
+["Venus was dangerously hot and crushing down near the ground, but it got much nicer higher up, where the airship didn't take any hull damage at all.",0,"Level 1. Vague: no source, no numbers, no units."]]},
+{t:"Evidence 2",h:"Pick a second piece of evidence from a site card",max:15,o:[
+["According to the Lift Test card, 1 m³ of breathable air has a mass of 1.0 kg and 1 m³ of Venus's air at 50 km has 1.5 kg, so it is 0.5 kg lighter (1.5 − 1.0).",15,"Names its source, shows the math with units, and supports your claim."],
+["According to the Cloud Sampler card, the cloud droplets are about 80% sulfuric acid, and the cloud layer runs from about 48 to 70 km up.",0,"Well written, but it helps the OTHER side. Expect Team Mars to use it, and plan your answer."],
+["According to the Venera card, the longest any lander has survived on Venus's surface is 127 minutes, at 464 °C and 92 atm (Venera 13, 1982).",0,"Well written, but it helps the OTHER side. Be ready to explain why a cloud city avoids the surface."]]},
+{t:"Merge",h:"Pick the sentence that merges your two pieces",max:20,o:[
+["Together they show that the one layer where people could live at Earth-like pressure is also a layer where a city full of air would float.",20,"A real merge: it says what the two pieces show together that neither shows alone."],
+["The Descent Log shows how temperature and pressure change with altitude, and the Lift Test card compares two kinds of air. These are two pieces.",8,"That sets the pieces side by side. Merging means saying what they show together."],
+["Both pieces of evidence have numbers with units and come from real spacecraft data, so together they prove Venus is the best planet to settle.",0,"Good evidence doesn't prove a claim just by being good. Say what the two pieces show together."]]},
+{t:"Reasoning",h:"Pick the reasoning that explains the mechanism",max:30,o:[
+["Air pressure comes from the weight of the air above, so climbing higher leaves less air overhead. A gas floats in a denser gas, so a habitat full of breathable air rises to the layer that matches it.",30,"Explains the mechanism behind both pieces of evidence and never repeats a number."],
+["The pressure dropped from 92 atm down to about 1 atm at 50 km and breathable air is 0.5 kg lighter per cubic meter there, so a floating city in the clouds of Venus would be able to work.",10,"That repeats your numbers. Reasoning explains WHY the evidence supports the claim."],
+["Venus gives settlers the better chance because its cloud layer is an easier place to live than the surface of Mars, which is what makes Venus the better choice for a settlement that lasts.",5,"That's the claim again in different words. Where's the science?"]]}],
+tip:"Team Mars will bring up the acid clouds and the 75 °C at 50 km. Check the log near 55 km and plan your answer now."}};
+const SORT=[
+["On Venus, the pressure fell from 92 atm at the surface to about 1 atm at 50 km, which matches sea level on Earth.","s","Specific numbers with units, a comparison across altitudes and to Earth, and it comes from the Descent Log."],
+["Venus's gravity is 8.7 m/s² at 55 km, and Earth's is 9.8 m/s².","s","Short, but it passes all three checks: numbers with units, a comparison to Earth, and it's from a site card."],
+["On Mars the temperature rose from −80 °C at 6:00 to −8 °C at 14:00, then fell back to −62 °C by 20:00.","s","Numbers with units at three times of the sol, so the pattern shows. Straight from the Sol Log."],
+["Mars's surface gets radiation like 7 chest X-rays a day. Earth's average is like 1 every 14 days, so Mars gets about 100 times more.","s","Specific amounts, compared to Earth, from the Radiation card."],
+["The warmest temperature in the whole Sol Log was −8 °C.","w","A correct number from the mission, but only one. Compared to what? The rise and fall are missing."],
+["According to the Descent Log, both the temperature and the pressure kept getting lower the whole time the airship climbed higher above Venus.","w","Names the source and the pattern, but has no numbers or units. Long doesn't mean strong."],
+["The airship's hull took damage at low altitudes on Venus.","w","A real observation from the mission, but at what altitude and what temperature?"],
+["Venus's surface is 464 °C, which would destroy a settlement because heat breaks down metal seals.","w","Debate card! The first half is one data point. The second half is reasoning, and belongs in the R of the CER."],
+["Mars is the better planet for a human settlement.","n","It's the claim. Evidence supports the claim; it doesn't repeat it."],
+["Bones and muscles weaken when gravity is low, so settlers on Venus would stay healthier over many years than settlers on Mars would.","n","Reasoning: it explains why. Nothing here was measured on the mission."],
+["A floating city on Venus would probably be finished within 50 years.","n","A prediction. Nobody measured that."],
+["Venus is named after the Roman goddess of love and beauty.","n","Background information. It wasn't measured on the mission and doesn't help answer the question."]];
+const shuf=a=>{for(let k=a.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[a[k],a[j]]=[a[j],a[k]]}return a};
+["m","v"].forEach(p=>REP[p].steps.forEach(s=>shuf(s.o)));
+const fresh=n=>({stage:0,score:0,name:n||"",parts:[0,0,0,0],m:{x:300,t:5.5,logs:[],sites:{}},v:{alt:68,sx:.4,hull:100,logs:[],sites:{},deep:false},card:null,r:{},best:0});
+let st=fresh("");
+const $=q=>document.querySelector(q),app=$("#app");
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),lerp=(a,b,t)=>a+(b-a)*t;
+const interp=(N,x,lg)=>{if(x<=N[0][0])return N[0][1];for(let k=1;k<N.length;k++)if(x<=N[k][0]){const t=(x-N[k-1][0])/(N[k][0]-N[k-1][0]);return lg?Math.exp(lerp(Math.log(N[k-1][1]),Math.log(N[k][1]),t)):lerp(N[k-1][1],N[k][1],t)}return N[N.length-1][1]};
+const mT=h=>Math.round(interp(MT,h)),vT=a=>Math.round(interp(VT,a)),vP=a=>interp(VP,a,true);
+const fP=p=>p>=10?String(Math.round(p)):p>=1?p.toFixed(1):p.toFixed(2);
+const fC=t=>(t<0?"−":"")+Math.abs(t)+" °C";
+const fH=h=>{let m=Math.round(h*60);return Math.floor(m/60)+":"+String(m%60).padStart(2,"0")};
+const hash=i=>{const s=Math.sin(i*127.1+311.7)*43758.5453;return s-Math.floor(s)};
+const hx=c=>[1,3,5].map(k=>parseInt(c.slice(k,k+2),16));
+const mix=(a,b,t)=>{const A=hx(a),B=hx(b);return "rgb("+A.map((v,k)=>Math.round(lerp(v,B[k],t))).join(",")+")"};
+const pl=()=>st.stage===1?"m":"v";
+const nCards=()=>Object.keys(st.m.sites).length+Object.keys(st.v.sites).length;
+const add=(n,part)=>{st.score+=n;st.parts[part]+=n;hud()};
+const hud=()=>{$("#sc").textContent=st.score;$("#dc").textContent=nCards();$("#steps").innerHTML=STEPS.map((l,k)=>`<span class="${st.stage===k?"on":""}">${k+1}. ${l}</span>`).join("")};
+let toastT=0;const toast=m=>{const t=$("#toast");if(!t)return;t.textContent=m;t.style.display="block";clearTimeout(toastT);toastT=setTimeout(()=>{t.style.display="none"},2600)};
+const GS=typeof google!=="undefined"&&google.script&&google.script.run?google.script.run:null;
+let who=null,saveMsg="";
+const savedLine=()=>GS?`<p class="src" id="saved">${esc(saveMsg)}</p>`:"";
+function save(ev){
+  if(!GS)return;const r=st.r||{},S=r.pl&&r.scored?REP[r.pl].steps:null,pts=S?S.map((s,k)=>s.o[r.pick[k]][1]):[];
+  const set=m=>{saveMsg=m;const e=$("#saved");if(e)e.textContent=m};set("Saving your results…");
+  GS.withSuccessHandler(()=>set("Results saved to your teacher's sheet.")).withFailureHandler(()=>set("Couldn't save. Tell your teacher before you close this tab."))
+    .saveResult({event:ev,callSign:st.name,score:st.score,mars:st.parts[0],venus:st.parts[1],report:st.parts[2],planet:r.pl?REP[r.pl].name:"",steps:pts,reportTotal:pts.reduce((a,b)=>a+b,0),attempts:st.tries||0,minutes:st.t0?Math.round((Date.now()-st.t0)/6000)/10:0,marsLogs:st.m.logs.length,venusLogs:st.v.logs.length,cards:nCards(),sortOk:st.s?st.s.ok:0});
+}
+const keys={};let raf=0,last=0,moving=false,nearId="";
+function go(n){st.stage=n;st.card=null;render();window.scrollTo({top:0,behavior:"smooth"})}
+function render(){hud();cancelAnimationFrame(raf);[intro,explore,explore,sortIt,report,end][st.stage]();if(st.stage===1||st.stage===2){last=0;raf=requestAnimationFrame(tick)}}
+function intro(){
+  app.innerHTML=`<section class="panel pop"><p class="kick">Mission briefing</p><h2>Earth needs a backup. Mars or Venus?</h2>
+  <p>Soon you'll debate which planet gives humans the better chance at a lasting settlement. First, go and get the data yourself. Drive a rover across Mars, fly an airship down through Venus's clouds, then turn what you find into a <b>CER</b>.</p>
+  <div class="cer"><div class="c"><b>Claim</b>Answers the whole question and picks a side.</div><div class="e"><b>Evidence</b>Two pieces from two sources, with numbers and units, merged into one point.</div><div class="r"><b>Reasoning</b>The science that explains <i>why</i>. It doesn't repeat your numbers.</div></div>
+  <label for="nm" class="mute">Call sign (first name or nickname)</label><br><input type="text" id="nm" maxlength="24" value="${esc(st.name)}" autocomplete="off">
+  <div class="row" style="margin-top:16px"><button class="btn go" id="start">Land on Mars ›</button></div>${GS?`<p class="src" id="whoami">${who?esc(who.label):"Checking your school sign-in…"}</p>`:""}</section>`;
+  $("#start").onclick=()=>{st.name=$("#nm").value.trim();if(!st.t0)st.t0=Date.now();go(1)};
+  if(GS&&!who)GS.withSuccessHandler(u=>{who=u||{label:""};const e=$("#whoami");if(e)e.textContent=who.label;const n=$("#nm");if(n&&!n.value&&who.first)n.value=who.first}).withFailureHandler(()=>{const e=$("#whoami");if(e)e.textContent="Couldn't check your sign-in. Your results may not save."}).whoAmI();
+}
+function explore(){
+  const p=pl(),M=p==="m";
+  app.innerHTML=`<section class="panel play"><h2>${M?"Mars: drive the rover and collect data":"Venus: dive the airship and collect data"}</h2>
+  <div id="play"><div class="read">${M?`<div>Sol time<b id="r1"></b></div><div>Temperature<b id="r2"></b></div><div>Air pressure<b>0.006 atm</b></div>`:`<div>Altitude<b id="r1"></b></div><div>Temperature<b id="r2"></b></div><div>Air pressure<b id="r3"></b></div><div id="hb">Hull<b id="r4"></b></div>`}</div>
+  <div class="view"><canvas id="cv"></canvas><div id="toast" role="status"></div></div>
+  <div class="ctl">${M?`<button class="btn" data-k="left" aria-label="Drive left">◀</button><button class="btn" data-k="right" aria-label="Drive right">▶</button>`:`<button class="btn" data-k="up" aria-label="Climb">▲</button><button class="btn" data-k="down" aria-label="Dive">▼</button>`}<span class="sp"></span>${M?`<button class="btn" id="ffb">Wait 2 hours</button>`:""}<button class="btn" id="logb">Log reading</button><button class="btn go" id="scanb" disabled>Scan site</button></div>
+  <p class="keys">${M?"<kbd>←</kbd> <kbd>→</kbd> drive":"<kbd>↑</kbd> <kbd>↓</kbd> climb and dive"} · <kbd>Space</kbd> log a reading · <kbd>E</kbd> scan a site. ${M?"<kbd>F</kbd> wait 2 hours. The Martian day moves on as you drive, so log readings at different times.":"Watch your hull: below about 37 km the heat starts to damage it."}</p></div>
+  <div id="cardhost"></div>
+  <div class="two"><div class="box"><h3>${M?"Sol Log":"Descent Log"}</h3><div id="logbook"></div></div><div class="box"><h3>Objectives</h3><ul class="todo" id="todo"></ul><div class="row" style="margin-top:10px"><button class="btn go" id="nextb" disabled>${M?"Launch to Venus ›":"Check your evidence ›"}</button></div></div></div></section>`;
+  app.querySelectorAll("[data-k]").forEach(b=>{const k=b.dataset.k,on=e=>{e.preventDefault();keys[k]=1},off=()=>{keys[k]=0};b.onpointerdown=on;b.onpointerup=off;b.onpointerleave=off;b.onpointercancel=off;b.oncontextmenu=e=>e.preventDefault()});
+  if(M)$("#ffb").onclick=wait2;$("#logb").onclick=logIt;$("#scanb").onclick=scan;$("#nextb").onclick=()=>go(st.stage+1);
+  nearId="";books();if(st.card)showCard();
+}
+function books(){
+  const p=pl(),M=p==="m",L=st[p].logs,S=SITES[p],got=st[p].sites,need=S.filter(s=>!s.bonus),n=need.filter(s=>got[s.id]).length;
+  const rows=[...L].sort((a,b)=>a[0]-b[0]);
+  const X0=38,X1=310,Y0=12,Y1=140,xm=M?SOL:70,ya=M?-90:-60,yb=M?0:480;
+  const px=x=>X0+(X1-X0)*x/xm,py=y=>Y1-(Y1-Y0)*(y-ya)/(yb-ya);
+  const pts=rows.map(r=>[px(r[0]),py(r[1])]);
+  $("#logbook").innerHTML=(rows.length?`<div class="scroll"><table><thead><tr><th>${M?"Sol time":"Altitude"}</th><th>Temp.</th>${M?"":"<th>Pressure</th>"}</tr></thead><tbody>${rows.map(r=>`<tr><td>${M?fH(r[0]):Math.round(r[0])+" km"}</td><td>${fC(r[1])}</td>${M?"":`<td>${fP(r[2])} atm</td>`}</tr>`).join("")}</tbody></table></div>`:`<p class="mute">No readings yet. Press <kbd>Space</kbd> or "Log reading."</p>`)+
+  `<svg viewBox="0 0 320 170" role="img" aria-label="Graph of your logged readings"><path d="M${X0} ${Y0}V${Y1}H${X1}" fill="none" stroke="#8d82b5"/><text x="${X0-4}" y="${Y0+5}" text-anchor="end" font-size="11" fill="#c3b9da">${yb}</text><text x="${X0-4}" y="${Y1}" text-anchor="end" font-size="11" fill="#c3b9da">${ya}</text><text x="${X0}" y="156" font-size="11" fill="#c3b9da">0</text><text x="${X1}" y="156" text-anchor="end" font-size="11" fill="#c3b9da">${M?"24 h":"70 km"}</text><text x="${(X0+X1)/2}" y="166" text-anchor="middle" font-size="11" fill="#c3b9da">${M?"Sol time (hours)":"Altitude (km)"} vs. temperature (°C)</text>${pts.length>1?`<polyline points="${pts.map(q=>q.map(v=>v.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="${M?"#ec6a3f":"#f2d27c"}" stroke-width="2"/>`:""}${pts.map(q=>`<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="4" fill="#f6f1e7"/>`).join("")}</svg>`;
+  const ok5=L.length>=5,ok3=n>=need.length;
+  $("#todo").innerHTML=`<li class="${ok5?"ok":""}">Log 5 readings ${M?"at different times of the sol":"at different altitudes"} (${Math.min(L.length,5)}/5)</li><li class="${ok3?"ok":""}">Scan ${need.length} research sites (${n}/${need.length})</li>`+(M?"":`<li class="${st.v.deep?"ok":""}">Bonus: log a reading at the surface</li><li class="${got.wreck?"ok":""}">Bonus: scan the wreck on the surface</li>`);
+  $("#nextb").disabled=!(ok5&&ok3);
+}
+function wait2(){if(st.stage!==1||st.card||st.m.ff>0)return;st.m.ff=2;toast("Two hours pass on Mars…")}
+function logIt(){
+  if(st.card)return;const p=pl();
+  if(p==="m"){const m=st.m,h=m.t;if(m.logs.some(l=>{const d=Math.abs(l[0]-h);return Math.min(d,SOL-d)<1}))return toast("Too close to your last reading. Drive on, or press Wait 2 hours.");m.logs.push([h,mT(h)]);if(m.logs.length<=8)add(5,0);toast("Logged "+fC(mT(h))+" at "+fH(h))}
+  else{const v=st.v,a=v.alt;if(v.logs.some(l=>Math.abs(l[0]-a)<6))return toast("Too close to another reading. Change altitude by 6 km or more.");v.logs.push([a,vT(a),vP(a)]);if(v.logs.length<=8)add(5,1);if(a<=2&&!v.deep){v.deep=true;add(15,1);toast("Surface reading logged! Deep dive bonus +15")}else toast("Logged "+fC(vT(a))+" and "+fP(vP(a))+" atm at "+Math.round(a)+" km")}
+  books();
+}
+function near(){const p=pl();return SITES[p].find(s=>p==="m"?Math.abs(s.x-st.m.x)<75:Math.abs(s.alt-st.v.alt)<2.5)}
+function scan(){const s=near();if(!s||st.card)return;const p=pl();if(!st[p].sites[s.id]){st[p].sites[s.id]={tag:""};add(10,p==="m"?0:1)}st.card=s.id;for(const k in keys)keys[k]=0;showCard();books()}
+function showCard(){
+  const p=pl(),s=SITES[p].find(x=>x.id===st.card),g=st[p].sites[s.id],nm={c:"Claim",e:"Evidence",r:"Reasoning"};
+  $("#play").style.display="none";
+  $("#cardhost").innerHTML=`<div class="dcard pop"><p class="kick">Data card collected · ${esc(s.name)}</p><div class="scroll"><table><tbody>${s.rows.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join("")}</tbody></table></div><p class="src">${esc(s.src)}</p></div>
+  <p class="q">A scientist at this site wrote a note. Is it a Claim, Evidence or Reasoning?</p><div class="card">${esc(s.note)}</div>
+  <div class="row big3"><button class="btn c" data-a="c">Claim</button><button class="btn e" data-a="e">Evidence</button><button class="btn r" data-a="r">Reasoning</button></div><div id="out"></div>`;
+  const done=()=>{app.querySelectorAll("[data-a]").forEach(b=>b.disabled=true);const ok=g.tag===s.ans;$("#out").innerHTML=`<div class="fb ${ok?"good":"bad"}"><b>${ok?"Correct! +10":"Not quite: it's "+nm[s.ans]+"."}</b> ${esc(s.why)}</div><div class="row"><button class="btn go" id="back">Back to the ${p==="m"?"rover":"airship"} ›</button></div>`;$("#back").onclick=()=>{st.card=null;$("#cardhost").innerHTML="";$("#play").style.display="";last=0};$("#back").focus()};
+  if(g.tag)done();else app.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{g.tag=b.dataset.a;if(g.tag===s.ans)add(10,p==="m"?0:1);done()});
+}
+function tick(ts){
+  raf=requestAnimationFrame(tick);const dt=last?Math.min(.05,(ts-last)/1000):0;last=ts;
+  if(st.card)return;const cv=$("#cv");if(!cv)return;
+  const dx=(keys.right?1:0)-(keys.left?1:0),dy=(keys.up?1:0)-(keys.down?1:0);
+  if(st.stage===1){const m=st.m;m.x=clamp(m.x+dx*330*dt,80,WW-80);const ff=Math.min(m.ff||0,dt*5);m.ff=(m.ff||0)-ff;m.t=(m.t+dt/(dx?1.1:3.5)+ff)%SOL;moving=dx!==0;$("#r1").textContent=fH(m.t);$("#r2").textContent=fC(mT(m.t))}
+  else{const v=st.v;v.alt=clamp(v.alt+dy*7*dt,0,70);v.sx=clamp(v.sx+dx*.3*dt,.2,.6);moving=dy!==0;const T=interp(VT,v.alt);
+    if(T>150)v.hull-=(T-150)/40*dt;else if(T<100)v.hull=Math.min(100,v.hull+6*dt);
+    if(v.hull<40&&v.hull>0&&!v.warned){v.warned=1;toast("Hull critical! Climb above 45 km to repair.")}if(v.hull>60)v.warned=0;if(v.hull<=0){v.hull=100;v.alt=55;for(const k in keys)keys[k]=0;toast("Hull failure! Mission Control towed you back up to 55 km.")}
+    $("#r1").textContent=Math.round(v.alt)+" km";$("#r2").textContent=fC(vT(v.alt));$("#r3").textContent=fP(vP(v.alt))+" atm";$("#r4").textContent=Math.round(v.hull)+"%";$("#hb").className=v.hull<50?"warn":""}
+  const s=near(),id=s?s.id:"";if(id!==nearId){nearId=id;const b=$("#scanb");b.disabled=!s;b.textContent=s?"Scan: "+s.name:"Scan site"}
+  const dpr=Math.min(2,window.devicePixelRatio||1),W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;
+  if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+  const c=cv.getContext("2d");c.setTransform(dpr,0,0,dpr,0,0);(st.stage===1?drawMars:drawVenus)(c,W,H,ts);
+}
+function label(c,txt,x,y,col,al){c.font="700 13px 'Atkinson Hyperlegible',sans-serif";c.textAlign=al||"center";c.lineWidth=4;c.strokeStyle="#15102acc";c.strokeText(txt,x,y);c.fillStyle=col;c.fillText(txt,x,y)}
+function drawMars(c,W,H,now){
+  const m=st.m,t=m.t,d=clamp(Math.min((t-5.2)/1.6,(19.3-t)/1.6),0,1),cam=clamp(m.x-W/2,0,Math.max(0,WW-W)),k=clamp(H/380,.6,1.15);
+  let g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,mix("#120d24","#b98a63",d));g.addColorStop(1,mix("#2a1c38","#ecc9a0",d));c.fillStyle=g;c.fillRect(0,0,W,H);
+  if(d<.6){c.fillStyle="#fff";for(let i=0;i<60;i++){c.globalAlpha=(.6-d)*1.4*(.4+.6*hash(i+300));c.fillRect(hash(i)*W,hash(i+100)*H*.6,1.6,1.6)}c.globalAlpha=1}
+  const f=(t-5.8)/12.9;if(f>0&&f<1){const sx=W*(.08+.84*f),sy=H*(.66-.5*Math.sin(f*Math.PI));g=c.createRadialGradient(sx,sy,2,sx,sy,70*k);g.addColorStop(0,"rgba(140,185,255,"+(.75-.45*d)+")");g.addColorStop(1,"rgba(140,185,255,0)");c.fillStyle=g;c.fillRect(sx-80*k,sy-80*k,160*k,160*k);c.fillStyle="#fff8e6";c.beginPath();c.arc(sx,sy,8*k,0,7);c.fill()}
+  const layer=(par,base,a1,a2,col)=>{c.fillStyle=col;c.beginPath();c.moveTo(0,H);for(let sx=0;sx<=W+8;sx+=8){const wx=sx+cam*par;c.lineTo(sx,H*base-a1*k*Math.sin(wx*.004)-a2*k*Math.sin(wx*.011+2))}c.lineTo(W,H);c.fill()};
+  layer(.2,.6,34,20,mix("#231733","#a8623f",d));layer(.5,.7,18,10,mix("#2a1a36","#b85c36",d));
+  const gy=x=>H*.82+10*k*Math.sin(x*.006)+5*k*Math.sin(x*.017+1);
+  c.fillStyle=mix("#2c1a30","#c8532c",d);c.beginPath();c.moveTo(0,H);for(let sx=0;sx<=W+6;sx+=6)c.lineTo(sx,gy(sx+cam));c.lineTo(W,H);c.fill();
+  c.fillStyle=mix("#1d1226","#8f3a1d",d);for(let i=Math.floor(cam/90)-1;i<(cam+W)/90+1;i++){const wx=i*90+hash(i)*60,r=(3+hash(i+50)*7)*k;c.beginPath();c.ellipse(wx-cam,gy(wx)+r*.2,r*1.4,r,0,0,7);c.fill()}
+  for(const s of SITES.m){const x=s.x-cam;if(x<-120||x>W+120)continue;const y=gy(s.x),got=st.m.sites[s.id],col=got?"#8fe6c6":"#f2d27c";c.save();c.translate(x,y);c.scale(k,k);c.strokeStyle="#e9e2d4";c.fillStyle="#e9e2d4";c.lineWidth=4;c.lineCap="round";
+    if(s.id==="ice"){c.fillStyle="#d7f1ff";c.beginPath();c.ellipse(0,4,30,6,0,0,7);c.fill();c.beginPath();c.moveTo(-24,0);c.lineTo(0,-64);c.lineTo(24,0);c.stroke();c.strokeStyle="#62b6f2";c.beginPath();c.moveTo(0,-64);c.lineTo(0,6);c.stroke()}
+    else if(s.id==="rad"){c.beginPath();c.moveTo(0,0);c.lineTo(0,-70);c.stroke();c.fillStyle="#e9e2d4";c.fillRect(-14,-50,28,20);c.strokeStyle="#c9a8ff";c.lineWidth=3;for(const r of [12,20]){c.beginPath();c.arc(0,-70,r,Math.PI*1.15,Math.PI*1.85);c.stroke()}}
+    else{c.beginPath();c.moveTo(-22,0);c.lineTo(-22,-72);c.lineTo(22,-72);c.lineTo(22,0);c.stroke();c.lineWidth=2;c.beginPath();c.moveTo(0,-72);c.lineTo(0,-46);c.stroke();c.fillStyle="#8f3a1d";c.beginPath();c.arc(0,-40,8,0,7);c.fill()}
+    c.fillStyle=col;c.globalAlpha=.55+.45*Math.sin(now/300);c.beginPath();c.arc(0,-84,6,0,7);c.fill();c.restore();label(c,s.name+(got?" ✓":""),x,y-98*k,col)}
+  const rx=m.x-cam,ry=gy(m.x);c.save();c.translate(rx,ry);c.rotate(Math.atan2(gy(m.x+20)-gy(m.x-20),40));c.scale(k,k);
+  if(d<.5){g=c.createLinearGradient(26,0,140,0);g.addColorStop(0,"rgba(255,240,190,.5)");g.addColorStop(1,"rgba(255,240,190,0)");c.fillStyle=g;c.beginPath();c.moveTo(26,-26);c.lineTo(150,-44);c.lineTo(150,0);c.fill()}
+  c.fillStyle="#f6f1e7";c.fillRect(-30,-34,60,16);c.fillStyle="#62b6f2";c.fillRect(-34,-42,44,6);c.strokeStyle="#f6f1e7";c.lineWidth=3;c.beginPath();c.moveTo(18,-34);c.lineTo(18,-58);c.stroke();c.fillStyle="#f6f1e7";c.fillRect(12,-66,16,9);c.fillStyle="#15102a";c.fillRect(22,-64,4,5);
+  for(const wx of [-24,0,24]){c.fillStyle="#2a2238";c.beginPath();c.arc(wx,-9,9,0,7);c.fill();c.strokeStyle="#c3b9da";c.lineWidth=2;const a=m.x/9;c.beginPath();c.moveTo(wx+Math.cos(a)*7,-9+Math.sin(a)*7);c.lineTo(wx-Math.cos(a)*7,-9-Math.sin(a)*7);c.stroke()}
+  c.restore();
+  if(moving){c.fillStyle="rgba(236,201,160,.5)";for(let i=0;i<5;i++)c.fillRect(rx-(keys.right?1:-1)*(30+i*9+(now/30+i*7)%9)*k,ry-(4+((now/40+i*13)%12))*k,3,3)}
+}
+const VC=[[0,"#3a120c"],[12,"#7a2a14"],[30,"#c46a2a"],[50,"#e9b862"],[70,"#f3e3b0"]];
+const colAt=a=>{a=clamp(a,0,70);for(let k=1;k<VC.length;k++)if(a<=VC[k][0])return mix(VC[k-1][1],VC[k][1],(a-VC[k-1][0])/(VC[k][0]-VC[k-1][0]));return VC[4][1]};
+function drawVenus(c,W,H,now){
+  const v=st.v,ppk=H/24,camA=clamp(v.alt,9,62),Y=a=>H/2+(camA-a)*ppk,k=clamp(H/380,.6,1.15);
+  let g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,colAt(camA+12));g.addColorStop(.5,colAt(camA));g.addColorStop(1,colAt(camA-12));c.fillStyle=g;c.fillRect(0,0,W,H);
+  for(let i=0;i<34;i++){const a=46+hash(i)*24,y=Y(a);if(y<-40||y>H+40)continue;const span=W*1.5,x=((hash(i+40)*span+now*.012*(.4+hash(i+80)))%span)-W*.25;c.fillStyle="rgba(255,244,214,"+(.18+.2*hash(i+7))+")";c.beginPath();c.ellipse(x,y,(70+hash(i+9)*90)*k,(10+hash(i+3)*14)*k,0,0,7);c.fill()}
+  const y0=Y(0);if(y0<H+60){c.fillStyle="#2a0e0a";c.beginPath();c.moveTo(0,H);c.lineTo(0,y0);for(let sx=0;sx<=W;sx+=10)c.lineTo(sx,y0-Math.max(0,34*k*Math.sin(sx*.011+1)-10*k)-6*k*Math.sin(sx*.05));c.lineTo(W,H);c.fill();c.strokeStyle="#ff7a3a";c.lineWidth=2;c.globalAlpha=.5+.3*Math.sin(now/400);for(let i=0;i<5;i++){const x=W*(.1+.19*i);c.beginPath();c.moveTo(x,y0+8);c.lineTo(x+14,y0+20);c.lineTo(x+6,y0+34);c.stroke()}c.globalAlpha=1;
+    const wx=W*.74;c.fillStyle="#8d82b5";c.beginPath();c.arc(wx,y0-12*k,12*k,0,7);c.fill();c.fillRect(wx-18*k,y0-6*k,36*k,6*k);c.strokeStyle="#8d82b5";c.lineWidth=3;c.beginPath();c.moveTo(wx+4*k,y0-22*k);c.lineTo(wx+22*k,y0-40*k);c.stroke()}
+  for(let a=0;a<=70;a+=5){const y=Y(a);if(y<0||y>H)continue;c.fillStyle="rgba(21,16,42,.75)";c.fillRect(0,y-1,a%10?8:16,2);if(a%10===0)label(c,a+" km",20,y+4,"#f6f1e7","left")}
+  for(const s of SITES.v){const y=Y(s.alt)-(s.alt?0:30*k);if(y<-30||y>H+30)continue;const x=W*.74,got=v.sites[s.id],col=got?"#8fe6c6":"#f2d27c";if(s.alt){c.strokeStyle="#15102a";c.lineWidth=2;c.beginPath();c.moveTo(x,y);c.lineTo(x,y+18*k);c.stroke();c.fillStyle="#f6f1e7";c.beginPath();c.ellipse(x,y-8*k,11*k,13*k,0,0,7);c.fill();c.fillStyle="#15102a";c.fillRect(x-6*k,y+16*k,12*k,8*k)}c.fillStyle=col;c.globalAlpha=.55+.45*Math.sin(now/300);c.beginPath();c.arc(x,y-28*k,5,0,7);c.fill();c.globalAlpha=1;label(c,s.name+(got?" ✓":""),x-22*k,y-4*k,col,"right")}
+  const T=interp(VT,v.alt),sx=v.sx*W,sy=Y(v.alt)-(v.alt<3?16*k:0);c.save();c.translate(sx,sy+3*Math.sin(now/500));c.rotate(((keys.down?1:0)-(keys.up?1:0))*.12);c.scale(k,k);
+  if(T>150){c.shadowColor="#ff4a2a";c.shadowBlur=clamp((T-150)/10,4,30)}
+  g=c.createLinearGradient(0,-20,0,20);g.addColorStop(0,"#fff6dc");g.addColorStop(1,"#d9a441");c.fillStyle=g;c.beginPath();c.ellipse(0,0,52,19,0,0,7);c.fill();c.shadowBlur=0;
+  c.fillStyle="#ec6a3f";c.beginPath();c.moveTo(-44,-6);c.lineTo(-64,-18);c.lineTo(-60,0);c.lineTo(-64,18);c.lineTo(-44,6);c.fill();c.fillRect(-8,-19,16,38);c.globalCompositeOperation="source-over";
+  c.fillStyle="#2a2238";c.fillRect(-18,20,36,11);c.fillStyle="#62b6f2";for(const wx of [-13,-3,7])c.fillRect(wx,23,6,5);c.restore();
+  if(v.hull<50){c.fillStyle="rgba(255,60,40,"+(.12+.1*Math.sin(now/120))+")";c.fillRect(0,0,W,H)}
+}
+function sortIt(){
+  if(!st.s)st.s={i:0,order:shuf(SORT.map((_,k)=>k)),ok:0,done:false};
+  const s=st.s,nm={s:"Strong evidence",w:"Weak evidence",n:"Not evidence"};
+  if(s.i>=SORT.length){app.innerHTML=`<section class="panel pop"><p class="kick">Evidence check complete</p><h2>You sorted ${s.ok} of ${SORT.length} correctly</h2><p>Now use what you know. In your mission report, pick evidence that passes all three checks.</p><div class="row"><button class="btn go" id="nx">Write mission report ›</button></div></section>`;$("#nx").onclick=()=>go(4);return}
+  const [txt,ans,why]=SORT[s.order[s.i]];
+  app.innerHTML=`<section class="panel"><p class="kick">Evidence check · Card ${s.i+1} of ${SORT.length}</p><h2>Strong evidence, weak evidence, or not evidence?</h2>
+  <p class="mute">Question: Which planet gives humans the better chance at a lasting settlement?</p>
+  <div class="cer"><div class="e"><b>1. Specific</b>Numbers with units. Says where, when or how much.</div><div class="e"><b>2. Compares</b>Shows a pattern or a comparison, not one lonely number.</div><div class="e"><b>3. From the mission</b>Measured in your logs or site cards. Not background, opinion, prediction, the claim or reasoning.</div></div>
+  <div class="card">${esc(txt)}</div>
+  <div class="row big3"><button class="btn" data-a="s">Strong<br>evidence</button><button class="btn" data-a="w">Weak<br>evidence</button><button class="btn" data-a="n">Not<br>evidence</button></div><div id="out"></div></section>`;
+  app.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{if(s.done)return;s.done=true;const ok=b.dataset.a===ans;if(ok){s.ok++;add(8,3)}
+    app.querySelectorAll("[data-a]").forEach(x=>x.disabled=true);
+    $("#out").innerHTML=`<div class="fb ${ok?"good":"bad"}"><b>${ok?"Correct! +8":"Not quite: "+nm[ans]+"."}</b> ${esc(why)}</div><div class="row"><button class="btn go" id="nx">Next ›</button></div>`;
+    $("#nx").onclick=()=>{s.done=false;s.i++;sortIt()};$("#nx").focus()});
+}
+function refTable(p){
+  const M=p==="m",rows=M?[6,8,10,12,14,16,18,20,24]:[0,10,20,30,40,50,55,60];
+  return `<details open class="box" style="margin:10px 0"><summary><b>Table 1. ${M?"Sol Log":"Descent Log"}</b> <span class="mute">(your readings plus Mission Control's)</span></summary><div class="scroll"><table><thead><tr><th>${M?"Sol time":"Altitude"}</th>${rows.map(r=>`<th>${M?r+":00":r+" km"}</th>`).join("")}</tr></thead><tbody><tr><td>Temp. (°C)</td>${rows.map(r=>`<td>${(M?mT(r):vT(r)).toString().replace("-","−")}</td>`).join("")}</tr>${M?"":`<tr><td>Pressure (atm)</td>${rows.map(r=>`<td>${fP(vP(r))}</td>`).join("")}</tr>`}</tbody></table></div><p style="margin:8px 0 0"><b>Site cards.</b> ${SITES[p].map(s=>esc(s.name)+": "+s.rows.map(r=>esc(r[0])+" "+esc(r[1])).join("; ")).join(". ")}.</p></details>`;
+}
+function report(){
+  const r=st.r;
+  if(!r.pl){app.innerHTML=`<section class="panel pop"><p class="kick">Mission report</p><h2>Which planet will you argue for?</h2><p>Build a full CER from your data: a claim, two pieces of evidence from two sources, a merge, and reasoning. On debate day you may have to argue either side, so try both if you have time.</p>
+    <div class="planets"><button class="planet m" data-p="m"><div class="ball m"></div><h3>Mars</h3>Use your Sol Log and Mars site cards.</button><button class="planet v" data-p="v"><div class="ball v"></div><h3>Venus</h3>Use your Descent Log and Venus site cards.</button></div></section>`;
+    app.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{st.r={pl:b.dataset.p,step:0,pick:[]};report()});return}
+  const D=REP[r.pl],S=D.steps,cls=["c","e","e","e","r"];
+  const sofar=n=>S.slice(0,n).map((s,k)=>`<div class="part ${cls[k]}"><span class="tag">${s.t}</span>${esc(s.o[r.pick[k]][0])}</div>`).join("");
+  if(r.step<S.length){const s=S[r.step],cur=r.pick[r.step];
+    app.innerHTML=`<section class="panel"><p class="kick">Mission report · Team ${D.name} · Step ${r.step+1} of ${S.length}</p><h2>${s.h}</h2><p class="mute">Question: Which planet gives humans the better chance at a lasting settlement?</p>${refTable(r.pl)}${sofar(r.step)}<div class="opts">${s.o.map((o,k)=>`<button class="opt ${cur===k?"pick":""}" data-k="${k}">${esc(o[0])}</button>`).join("")}</div><div class="row"><button class="btn go" id="ok" ${cur==null?"disabled":""}>Lock it in ›</button></div></section>`;
+    app.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{r.pick[r.step]=+b.dataset.k;report()});$("#ok").onclick=()=>{r.step++;report();window.scrollTo({top:0,behavior:"smooth"})};return}
+  const tot=S.reduce((a,s,k)=>a+s.o[r.pick[k]][1],0);
+  if(!r.scored){r.scored=true;st.tries=(st.tries||0)+1;const gain=Math.max(0,tot-st.best);st.best=Math.max(st.best,tot);add(gain,2);save("report")}
+  app.innerHTML=`<section class="panel pop"><p class="kick">Report received · Team ${D.name}</p><h2>Your CER scored ${tot} of 100</h2>${S.map((s,k)=>{const o=s.o[r.pick[k]];return `<div class="part ${cls[k]}"><span class="tag">${s.t}</span>${esc(o[0])}<div class="fb ${o[1]===s.max?"good":o[1]>0?"info":"bad"}" style="margin:8px 0 0">${o[1]} of ${s.max} · ${esc(o[2])}</div></div>`}).join("")}
+  <div class="fb info"><b>Debate tip.</b> ${esc(D.tip)}</div>
+  <div class="row"><button class="btn" id="re">Rebuild for a better score</button><button class="btn" id="sw">Try the other planet</button><button class="btn go" id="fin">Finish mission ›</button></div><p class="src">Only your best report counts toward your score.</p>${savedLine()}</section>`;
+  $("#re").onclick=()=>{st.r={pl:r.pl,step:0,pick:[]};report()};$("#sw").onclick=()=>{st.r={pl:r.pl==="m"?"v":"m",step:0,pick:[]};report()};$("#fin").onclick=()=>go(5);
+}
+function end(){
+  const rk=st.score>=330?"Flight Director":st.score>=250?"Mission Specialist":st.score>=160?"Flight Engineer":"Cadet";
+  app.innerHTML=`<section class="panel pop"><p class="kick">Mission complete${st.name?", "+esc(st.name):""}</p><div class="score">${st.score}<span class="mute" style="font-size:.4em"> points</span></div><div class="rank">${rk}</div>
+  <div class="scroll"><table><tbody>${["Exploring Mars","Exploring Venus","Mission report","Evidence check"].map((l,k)=>`<tr><td>${l}</td><td>${st.parts[k]}</td></tr>`).join("")}</tbody></table></div>
+  <h3>Your CER checklist</h3><div class="cer"><div class="c"><b>Claim</b>Answers the whole question and picks a side. Doesn't reach past the data.</div><div class="e"><b>Evidence</b>Two pieces. Each is specific, compares, and comes from the data, with its source named. Then one sentence merges them.</div><div class="r"><b>Reasoning</b>Explains the mechanism. Doesn't repeat your numbers or just restate the claim.</div></div>
+  <p>Next class you'll write a CER on your own, with no choices to pick from. Bring the checklist in your head.</p>
+  <div class="row"><button class="btn" id="again">Play again</button></div>${savedLine()}</section>`;
+  if(!st.fin){st.fin=1;save("finish")}
+  $("#again").onclick=()=>{st=fresh(st.name);render()};
+}
+const KM={ArrowLeft:"left",ArrowRight:"right",ArrowUp:"up",ArrowDown:"down",a:"left",d:"right",w:"up",s:"down"};
+window.addEventListener("keydown",e=>{if((st.stage!==1&&st.stage!==2)||st.card||e.target.tagName==="INPUT")return;const k=KM[e.key]||KM[e.key.toLowerCase()];if(k){keys[k]=1;e.preventDefault()}else if(e.key===" "){e.preventDefault();if(!e.repeat)logIt()}else if(e.key.toLowerCase()==="e"&&!e.repeat)scan();else if(e.key.toLowerCase()==="f"&&!e.repeat)wait2()});
+window.addEventListener("keyup",e=>{const k=KM[e.key]||KM[e.key.toLowerCase()];if(k)keys[k]=0});
+window.addEventListener("blur",()=>{for(const k in keys)keys[k]=0});
+window.claude?.hot?.snapshot?.(()=>JSON.parse(JSON.stringify(st)));
+const start=d=>{if(d&&d.m&&d.v&&d.stage!=null)st=Object.assign(fresh(""),d);render()};
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
